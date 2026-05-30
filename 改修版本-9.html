@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>梦女模拟器</title>
+<style>
+    /* --- 基础主题 --- */
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { background: #f0f0f0; display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; }
+    ::-webkit-scrollbar { display: none; }
+
+    .app-container {
+        width: 100%; max-width: 430px; height: 100vh; height: 100dvh;
+        background: #fff; position: relative; overflow: hidden;
+        box-shadow: 0 0 20px rgba(0,0,0,0.1); margin: 0 auto;
+    }
+
+    .status-bar {
+        position: absolute; top: 0; left: 0; right: 0; height: 44px; z-index: 9999;
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 0 20px; font-weight: bold; font-size: 14px; color: #000;
+        pointer-events: none; transition: color 0.3s;
+    }
+    .status-bar.light-text { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+
+    /* --- 桌面样式 --- */
+    .home-screen { padding: 60px 20px 20px; height: 100%; position: absolute; width: 100%; background: #e8e8e8; transition: 0.3s; overflow-y: auto; }
+    .grid-container { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(6, auto); grid-gap: 15px 10px; }
+    .widget { border-radius: 20px; background-size: cover; background-position: center; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border: 1px solid #eee; }
+    .widget-top-left { grid-column: 1 / 3; grid-row: 1 / 3; height: 150px; background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII='); }
+    .widget-bottom-right { grid-column: 3 / 5; grid-row: 5 / 7; height: 150px; background-color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .widget-bottom-right img { width: 60px; height: 60px; border-radius: 50%; margin-bottom: 10px; object-fit: cover; border: 1px solid #eee; }
+    .widget-bottom-right .tag { background: #f0f0f0; padding: 5px 10px; border-radius: 15px; font-size: 10px; color: #333; }
+    .widget-middle { grid-column: 1 / 5; grid-row: 3 / 5; height: 160px; background: rgba(255, 255, 255, 0.4); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.6); padding: 15px; display: flex; flex-direction: column; justify-content: space-between; }
+    .middle-images { display: flex; justify-content: space-between; }
+    .middle-images div { width: 30%; height: 80px; border-radius: 12px; background-size: cover; background-position: center; border: 1px solid #eee; }
+    .middle-text { color: #000; font-weight: bold; font-size: 14px; }
+    .app-icon-wrapper { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+    .app-icon { width: 60px; height: 60px; border-radius: 16px; background: #ffffff; display: flex; justify-content: center; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border: 1px solid #eee; }
+    .app-name { font-size: 11px; color: #000; margin-top: 5px; font-weight: 500; }
+    .app-icon svg { width: 30px; height: 30px; fill: none; stroke: #000; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .pos-schedule { grid-column: 3; grid-row: 1; } .pos-phone { grid-column: 4; grid-row: 1; } .pos-ins { grid-column: 3; grid-row: 2; } .pos-beautify { grid-column: 4; grid-row: 2; } .pos-chat { grid-column: 1; grid-row: 5; } .pos-couple { grid-column: 2; grid-row: 5; } .pos-weibo { grid-column: 1; grid-row: 6; } .pos-x { grid-column: 2; grid-row: 6; }
+
+    /* --- App 内部页面通用 --- */
+    .app-page { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #fff; z-index: 10; transform: translateX(100%); transition: transform 0.3s ease; display: flex; flex-direction: column; padding-top: 44px; }
+    .app-page.active { transform: translateX(0); }
+    .app-header { padding: 15px 20px; font-size: 16px; font-weight: bold; border-bottom: 1px solid #f0f0f0; text-align: center; position: relative; background: #fff; z-index: 2; height: 50px; display: flex; align-items: center; justify-content: center; }
+    .header-btn-right { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); cursor: pointer; font-size: 15px; }
+    .header-btn-left { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); cursor: pointer; font-size: 15px; }
+
+    /* --- 聊天 App --- */
+    .chat-app-container { flex: 1; display: flex; flex-direction: column; position: relative; background: #fff; overflow: hidden; }
+    .bottom-nav { display: flex; justify-content: space-around; padding: 10px 0 25px; border-top: 1px solid #f0f0f0; background: #fff; position: absolute; bottom: 0; width: 100%; z-index: 10; }
+    .nav-item { display: flex; flex-direction: column; align-items: center; cursor: pointer; color: #999; }
+    .nav-item.active { color: #000; }
+    .nav-item svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.5; margin-bottom: 3px; }
+    .nav-item span { font-size: 10px; }
+    .tab-content { flex: 1; overflow-y: auto; padding-bottom: 70px; display: none; }
+    .tab-content.active { display: block; }
+
+    .list-item { display: flex; align-items: center; padding: 15px 20px; border-bottom: 1px solid #f9f9f9; cursor: pointer; }
+    .list-item:active { background: #f5f5f5; }
+    .avatar-box { width: 45px; height: 45px; border-radius: 10px; background: #eee; margin-right: 15px; display: flex; justify-content: center; align-items: center; overflow: hidden; border: 1px solid #eee; }
+    .avatar-box img { width: 100%; height: 100%; object-fit: cover; }
+    .item-info { flex: 1; }
+    .item-name { font-size: 15px; font-weight: 500; color: #000; margin-bottom: 4px; }
+    .item-desc { font-size: 12px; color: #999; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .red-dot { width: 8px; height: 8px; background: #ff4d4f; border-radius: 50%; display: inline-block; margin-left: 5px; }
+
+    .avatar-upload-box { width: 80px; height: 80px; border-radius: 50%; margin: 0 auto 20px; background: #eee; position: relative; overflow: hidden; cursor: pointer; border: 1px solid #eee; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    .avatar-upload-box img { width: 100%; height: 100%; object-fit: cover; }
+    .upload-hint { position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(0,0,0,0.5); color: #fff; font-size: 10px; text-align: center; padding: 4px 0; }
+
+    .profile-form { padding: 20px; }
+    .form-group { margin-bottom: 15px; }
+    .form-group label { display: block; font-size: 12px; color: #666; margin-bottom: 5px; }
+    .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 12px; border: 1px solid #eee; border-radius: 8px; outline: none; font-size: 14px; background: #fafafa; }
+    .form-group textarea { height: 80px; resize: none; }
+    .btn-black { width: 100%; padding: 14px; background: #000; color: #fff; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+    .btn-upload { display: inline-block; padding: 8px 15px; background: #fff; border: 1px solid #000; color: #000; border-radius: 6px; font-size: 12px; cursor: pointer; margin-bottom: 10px; margin-right: 5px; }
+
+    .sub-page { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #fff; z-index: 40; transform: translateX(100%); transition: 0.3s; display: flex; flex-direction: column; padding-top: 44px; }
+    .sub-page.active { transform: translateX(0); }
+    .sub-page-content { flex: 1; overflow-y: auto; padding-bottom: 30px; }
+
+    /* --- 梦幻聊天室 --- */
+    .chat-room-page { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 30; transform: translateX(100%); transition: 0.3s; display: flex; flex-direction: column; background: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=') center/cover; }
+    .chat-room-page::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); z-index: -1; }
+    .chat-room-page.active { transform: translateX(0); }
+    .chat-header-transparent { padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; color: #fff; text-shadow: 0 1px 5px rgba(0,0,0,0.5); z-index: 2; margin-top: 44px; }
+    .chat-header-transparent svg { stroke: #fff; width: 24px; height: 24px; cursor: pointer; }
+    .chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; z-index: 2; }
+    .msg-row { display: flex; align-items: flex-start; width: 100%; }
+    .msg-row.me { flex-direction: row-reverse; }
+    .msg-avatar { width: 40px; height: 40px; border-radius: 50%; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.1); flex-shrink: 0; overflow: hidden; border: 1px solid #eee; }
+    .msg-bubble { max-width: 65%; padding: 12px 16px; font-size: 14px; line-height: 1.5; box-shadow: 0 4px 15px rgba(0,0,0,0.1); position: relative; word-wrap: break-word; }
+    .msg-row.bot .msg-bubble { background: rgba(255, 255, 255, 0.9); color: #000; border-radius: 20px 20px 20px 4px; margin-left: 10px; }
+    .msg-row.me .msg-bubble { background: rgba(255, 255, 255, 0.2); color: #fff; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.3); border-radius: 20px 20px 4px 20px; margin-right: 10px; }
+    .sys-msg { text-align: center; width: 100%; margin: 10px 0; }
+    .sys-msg span { background: rgba(255,255,255,0.15); color: rgba(255,255,255,0.8); padding: 4px 12px; border-radius: 10px; font-size: 11px; backdrop-filter: blur(5px); }
+    .action-bubble { background: #fa9d3b; color: white; padding: 12px 15px; border-radius: 8px; display: flex; align-items: center; gap: 12px; min-width: 180px; cursor: pointer; }
+    .action-bubble.claimed { opacity: 0.7; }
+    .action-icon { width: 36px; height: 36px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; justify-content: center; align-items: center; flex-shrink: 0; }
+    .action-icon svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2; }
+    .action-info { flex: 1; }
+    .action-title { font-size: 15px; font-weight: bold; margin-bottom: 2px; }
+    .action-status { font-size: 11px; opacity: 0.9; }
+    .chat-input-container { position: relative; z-index: 2; background: rgba(20, 20, 20, 0.6); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); border-top: 1px solid rgba(255,255,255,0.1); padding-bottom: 20px; }
+    .chat-input-bar { padding: 10px 15px; display: flex; align-items: center; gap: 10px; }
+    .icon-btn { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.1); display: flex; justify-content: center; align-items: center; cursor: pointer; flex-shrink: 0; }
+    .icon-btn svg { width: 18px; height: 18px; stroke: #fff; }
+    .chat-input-bar input { flex: 1; height: 36px; border-radius: 18px; border: none; outline: none; padding: 0 15px; background: rgba(255,255,255,0.15); color: #fff; font-size: 14px; }
+    .chat-plus-menu { height: 0; overflow: hidden; transition: height 0.3s; display: flex; padding: 0 20px; gap: 25px; }
+    .chat-plus-menu.active { height: 100px; padding-top: 15px; }
+    .plus-menu-item { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; }
+    .plus-icon { width: 50px; height: 50px; background: rgba(255,255,255,0.1); border-radius: 12px; display: flex; justify-content: center; align-items: center; }
+    .plus-icon svg { width: 24px; height: 24px; stroke: #fff; fill: none; stroke-width: 1.5; }
+    .plus-menu-item span { font-size: 11px; color: rgba(255,255,255,0.8); }
+
+    /* --- 朋友圈 (Moments) 专属样式 --- */
+    .moments-page { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #fff; z-index: 25; transform: translateX(100%); transition: 0.3s; display: flex; flex-direction: column; }
+    .moments-page.active { transform: translateX(0); }
+    .moments-header { position: absolute; top: 44px; left: 0; width: 100%; padding: 10px 20px; display: flex; justify-content: space-between; z-index: 10; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+    .moments-header svg { stroke: #fff; width: 24px; height: 24px; cursor: pointer; }
+    .moments-content { flex: 1; overflow-y: auto; padding-bottom: 50px; }
+    
+    .moments-cover { position: relative; height: 300px; background: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=') center/cover; margin-bottom: 40px; border-bottom: 1px solid #eee; cursor: pointer; }
+    .moments-user-info { position: absolute; right: 20px; bottom: -25px; display: flex; align-items: flex-end; gap: 15px; }
+    .moments-user-info .name { color: #fff; font-size: 18px; font-weight: bold; text-shadow: 0 1px 3px rgba(0,0,0,0.8); margin-bottom: 30px; }
+    .moments-user-info img { width: 70px; height: 70px; border-radius: 12px; border: 2px solid #fff; object-fit: cover; background: #eee; }
+
+    .moment-item { display: flex; padding: 20px; border-bottom: 1px solid #f0f0f0; }
+    .moment-avatar { width: 45px; height: 45px; border-radius: 8px; object-fit: cover; margin-right: 12px; flex-shrink: 0; background: #eee; border: 1px solid #eee; }
+    .moment-body { flex: 1; }
+    .moment-name { font-size: 15px; font-weight: bold; color: #576b95; margin-bottom: 5px; }
+    .moment-text { font-size: 14px; color: #333; line-height: 1.5; margin-bottom: 10px; word-wrap: break-word; }
+    .moment-img { max-width: 80%; border-radius: 8px; margin-bottom: 10px; border: 1px solid #eee; }
+    .moment-footer { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #999; position: relative; }
+    .moment-actions { display: flex; gap: 15px; align-items: center; }
+    .moment-actions svg { width: 18px; height: 18px; stroke: #576b95; cursor: pointer; }
+    
+    .moment-comments-area { background: #f7f7f7; border-radius: 4px; margin-top: 10px; padding: 8px 10px; font-size: 13px; }
+    .moment-likes { color: #576b95; font-weight: bold; margin-bottom: 5px; display: flex; align-items: center; gap: 5px; }
+    .moment-likes svg { width: 14px; height: 14px; stroke: #576b95; }
+    .moment-comment { margin-bottom: 4px; line-height: 1.4; }
+    .moment-comment .c-name { color: #576b95; font-weight: bold; }
+
+    /* 评论输入框 */
+    .comment-input-bar { position: absolute; bottom: 0; left: 0; width: 100%; background: #f9f9f9; padding: 10px 15px; border-top: 1px solid #eee; display: none; align-items: center; gap: 10px; z-index: 50; }
+    .comment-input-bar.active { display: flex; }
+    .comment-input-bar input { flex: 1; padding: 10px 15px; border: none; border-radius: 20px; background: #fff; outline: none; font-size: 14px; border: 1px solid #eee; }
+    .comment-input-bar button { padding: 8px 15px; background: #07c160; color: #fff; border: none; border-radius: 6px; font-weight: bold; }
+
+    .home-indicator { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; background: #000; border-radius: 10px; z-index: 9999; cursor: pointer; }
+    .home-indicator.light { background: #fff; box-shadow: 0 0 4px rgba(0,0,0,0.5); }
+    #intro-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 99999; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 1s ease; }
+    #intro-screen.fade-out { opacity: 0; pointer-events: none; }
+    #intro-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+    .intro-title { font-size: 52px; font-weight: 200; letter-spacing: 18px; color: #fff; z-index: 2; position: relative; font-family: Georgia, serif; opacity: 0; animation: fadeInTitle 1.5s ease 0.8s forwards; text-transform: uppercase; }
+    .intro-subtitle { font-size: 13px; letter-spacing: 6px; color: rgba(255,255,255,0.4); z-index: 2; position: relative; margin-top: 12px; opacity: 0; animation: fadeInTitle 1.5s ease 1.4s forwards; text-transform: uppercase; }
+    .intro-line { width: 0; height: 1px; background: rgba(255,255,255,0.3); z-index: 2; position: relative; margin-top: 30px; animation: expandLine 1.2s ease 1s forwards; }
+    @keyframes fadeInTitle { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes expandLine { to { width: 120px; } }
+</style>
+</head>
+<body>
+<div id="intro-screen">
+    <canvas id="intro-canvas"></canvas>
+    <div class="intro-title">Whisper</div>
+    <div class="intro-line"></div>
+    <div class="intro-subtitle">your idol story</div>
+</div>
+<script>
+(function() {
+    const canvas = document.getElementById('intro-canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+    const stars = Array.from({length: 120}, () => ({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 1.5 + 0.3, alpha: Math.random(), speed: Math.random() * 0.008 + 0.003 }));
+    function draw() { ctx.clearRect(0, 0, canvas.width, canvas.height); stars.forEach(s => { s.alpha += s.speed; if (s.alpha > 1 || s.alpha < 0) s.speed *= -1; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fillStyle = `rgba(255,255,255,${s.alpha})`; ctx.fill(); }); requestAnimationFrame(draw); }
+    draw();
+    setTimeout(() => { const intro = document.getElementById('intro-screen'); intro.classList.add('fade-out'); setTimeout(() => intro.style.display = 'none', 1000); }, 3000);
+})();
+</script>
+
+<div class="app-container">
+    <div class="status-bar" id="status-bar">
+        <span id="clock">19:48</span>
+        <div style="display:flex; align-items:center; gap:5px;">
+            <span>5G</span>
+            <svg width="20" height="10" viewBox="0 0 24 12" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="1" width="20" height="10" rx="2"></rect><line x1="23" y1="4" x2="23" y2="8"></line><rect x="3" y="3" width="16" height="6" fill="currentColor"></rect></svg>
+        </div>
+    </div>
+
+    <!-- 桌面 -->
+    <div class="home-screen" id="homeScreen">
+        <div class="grid-container">
+            <div class="widget widget-top-left" id="wg-top-left"></div>
+            <div class="app-icon-wrapper pos-schedule" onclick="alert('行程功能开发中...')"><div class="app-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></div><span class="app-name">行程</span></div>
+            <div class="app-icon-wrapper pos-phone" onclick="alert('查手机功能开发中...')"><div class="app-icon"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg></div><span class="app-name">查手机</span></div>
+            <div class="app-icon-wrapper pos-ins" onclick="alert('ins功能开发中...')"><div class="app-icon"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg></div><span class="app-name">ins</span></div>
+            <div class="app-icon-wrapper pos-beautify" onclick="openApp('app-beautify')"><div class="app-icon"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></div><span class="app-name">美化</span></div>
+            <div class="widget widget-middle">
+                <div class="middle-images">
+                    <div id="wg-mid-1" style="background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=');"></div>
+                    <div id="wg-mid-2" style="background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=');"></div>
+                    <div id="wg-mid-3" style="background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=');"></div>
+                </div>
+                <div class="middle-text" id="wg-mid-text">Keep happiness<br>you can do anything.</div>
+            </div>
+            <div class="app-icon-wrapper pos-chat" onclick="openApp('app-chat')"><div class="app-icon"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg></div><span class="app-name">聊天</span></div>
+            <div class="app-icon-wrapper pos-couple" onclick="alert('情侣空间开发中...')"><div class="app-icon"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg></div><span class="app-name">情侣空间</span></div>
+            <div class="app-icon-wrapper pos-weibo" onclick="alert('微博功能开发中...')"><div class="app-icon"><svg viewBox="0 0 24 24"><path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3z"></path></svg></div><span class="app-name">微博</span></div>
+            <div class="app-icon-wrapper pos-x" onclick="openApp('app-starwhisper')"><div class="app-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 L13.5 8 L20 8 L14.5 12 L16.5 18 L12 14.5 L7.5 18 L9.5 12 L4 8 L10.5 8 Z"></path><line x1="19" y1="3" x2="20" y2="5"></line><line x1="20" y1="3" x2="19" y2="5"></line><line x1="3" y1="16" x2="4" y2="18"></line><line x1="4" y1="16" x2="3" y2="18"></line></svg></div><span class="app-name">Starwhisper</span></div>
+            <div class="widget widget-bottom-right"><img id="wg-br-img" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="><div class="tag" id="wg-br-text">@我的梦角</div></div>
+        </div>
+    </div>    
+<!-- ================= Starwhisper App ================= -->
+<div class="app-page" id="app-starwhisper">
+    <div class="app-header">
+        <div class="header-btn-left" onclick="goHome()"><svg viewBox="0 0 24 24" width="24" height="24" stroke="#000" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg></div>
+        <div style="font-family:Georgia,serif; letter-spacing:4px; font-weight:200;">STARWHISPER</div>
+    </div>
+    <div style="flex:1; overflow-y:auto; padding-bottom:30px;">
+
+        <!-- 未设置档案时显示 -->
+        <div id="sw-setup" style="padding:30px 25px;">
+            <div style="text-align:center; margin-bottom:25px;">
+                <div style="font-size:13px; letter-spacing:3px; color:#999; margin-bottom:8px;">YOUR IDOL PROFILE</div>
+                <div style="width:60px; height:1px; background:#eee; margin:0 auto;"></div>
+            </div>
+
+            <div class="avatar-upload-box" id="sw-avatar-box" onclick="document.getElementById('sw-avatar-input').click()" style="width:90px;height:90px;">
+                <img id="sw-avatar-preview" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=" style="width:100%;height:100%;object-fit:cover;">
+                <div class="upload-hint">上传</div>
+            </div>
+            <input type="file" id="sw-avatar-input" accept="image/*" style="display:none" onchange="previewSwAvatar(this)">
+
+            <div class="profile-form" style="padding:0; margin-top:20px;">
+                <!-- 艺名只在初次设置时显示，编辑时隐藏 -->
+                <div class="form-group" id="sw-name-group"><label>艺名（设置后不可更改）</label><input type="text" id="sw-name" placeholder="你的舞台名字"></div>
+                <div class="form-group"><label>社交账号网名</label><input type="text" id="sw-nickname" placeholder="微博/超话显示的名字"></div>
+                <div class="form-group"><label>出道组合/团体</label><input type="text" id="sw-group" placeholder="solo 或 组合名"></div>
+                <div class="form-group"><label>粉丝名</label><input type="text" id="sw-fanname" placeholder="你的粉丝叫什么"></div>
+                <div class="form-group"><label>应援色</label><input type="color" id="sw-fancolor" value="#ff69b4" style="width:100%;height:40px;border:1px solid #eee;border-radius:8px;cursor:pointer;"></div>
+                <div class="form-group"><label>性取向</label>
+                    <select id="sw-orientation">
+                        <option>直</option><option>同</option><option>双</option><option>泛</option><option>不公开</option>
+                    </select>
+                </div>
+                <div class="form-group"><label>个性签名</label><textarea id="sw-bio" placeholder="写一句你的slogan..."></textarea></div>
+
+                <div id="sw-attrs-section" style="margin-bottom:15px;">
+                    <div style="font-size:12px; color:#666; margin-bottom:4px; letter-spacing:1px;">初始属性（填写数字，无上限）</div>
+                    <div style="font-size:11px;color:#ccc;margin-bottom:12px;">零基础填0，普通填50，顶尖填100+</div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <div class="form-group" style="margin:0;"><label style="font-size:12px;">声乐</label><input type="number" id="sw-attr-vocal" value="50" min="0" style="text-align:center;"></div>
+                        <div class="form-group" style="margin:0;"><label style="font-size:12px;">舞蹈</label><input type="number" id="sw-attr-dance" value="50" min="0" style="text-align:center;"></div>
+                        <div class="form-group" style="margin:0;"><label style="font-size:12px;">说唱</label><input type="number" id="sw-attr-rap" value="50" min="0" style="text-align:center;"></div>
+                        <div class="form-group" style="margin:0;"><label style="font-size:12px;">综艺感</label><input type="number" id="sw-attr-variety" value="50" min="0" style="text-align:center;"></div>
+                        <div class="form-group" style="margin:0;"><label style="font-size:12px;">颜值</label><input type="number" id="sw-attr-visual" value="50" min="0" style="text-align:center;"></div>
+                    </div>
+                </div>
+
+                <button class="btn-black" onclick="saveSwProfile()">保存档案，开始出道</button>
+            </div>
+        </div>
+
+        <!-- 已设置档案后显示主页 -->
+        <div id="sw-main" style="display:none;">
+            <!-- 档案卡片 -->
+            <div style="background:#000; padding:30px 25px; position:relative; overflow:hidden;">
+                <div style="position:absolute;top:-20px;right:-20px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,0.03);"></div>
+                <div style="display:flex;align-items:center;gap:15px;">
+                    <div style="position:relative;cursor:pointer;" onclick="editSwAvatar()">
+                        <img id="sw-main-avatar" style="width:65px;height:65px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,0.2);" src="">
+                        <div style="position:absolute;bottom:0;right:0;width:20px;height:20px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;">
+                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#000" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                        </div>
+                    </div>
+                    <input type="file" id="sw-edit-avatar-input" accept="image/*" style="display:none" onchange="applySwAvatarEdit(this)">
+                    <div style="flex:1;">
+                        <div id="sw-main-name" style="color:#fff;font-size:20px;font-weight:bold;letter-spacing:2px;"></div>
+                        <div id="sw-main-nickname" style="color:rgba(255,255,255,0.6);font-size:13px;margin-top:2px;"></div>
+                        <div id="sw-main-group" style="color:rgba(255,255,255,0.4);font-size:12px;margin-top:2px;letter-spacing:1px;"></div>
+                        <div id="sw-main-orientation" style="color:rgba(255,255,255,0.3);font-size:11px;margin-top:2px;"></div>
+                    </div>
+                    <div onclick="editSwProfile()" style="color:rgba(255,255,255,0.4);font-size:11px;letter-spacing:1px;cursor:pointer;border:1px solid rgba(255,255,255,0.2);padding:4px 10px;border-radius:10px;">编辑</div>
+                </div>
+                <div id="sw-main-bio" style="color:rgba(255,255,255,0.6);font-size:13px;margin-top:12px;line-height:1.6;"></div>
+                <div style="display:flex;align-items:center;gap:10px;margin-top:12px;">
+                    <div id="sw-main-fancolor-dot" style="width:10px;height:10px;border-radius:50%;background:#ff69b4;"></div>
+                    <div id="sw-main-fanname" style="color:rgba(255,255,255,0.4);font-size:12px;"></div>
+                </div>
+            </div>
+
+            <!-- 属性栏 -->
+            <div style="padding:20px 25px; border-bottom:1px solid #f5f5f5;">
+                <div style="font-size:11px;letter-spacing:3px;color:#999;margin-bottom:15px;">ATTRIBUTES</div>
+                <div id="sw-attr-display"></div>
+            </div>
+
+            <!-- 功能入口 -->
+            <div style="padding:20px 25px;">
+                <div style="font-size:11px;letter-spacing:3px;color:#999;margin-bottom:15px;">MY SPACE</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+                    <div onclick="openSwPage('sw-practice')" style="background:#f9f9f9;border-radius:14px;padding:16px 8px;cursor:pointer;text-align:center;">
+                        <div style="width:28px;height:28px;margin:0 auto 6px;border:1.5px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#000" stroke-width="2"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg></div>
+                        <div style="font-size:12px;font-weight:500;">练习室</div>
+                    </div>
+                    <div onclick="openSwPage('sw-superpost')" style="background:#f9f9f9;border-radius:14px;padding:16px 8px;cursor:pointer;text-align:center;">
+                        <div style="width:28px;height:28px;margin:0 auto 6px;border:1.5px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#000" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></div>
+                        <div style="font-size:12px;font-weight:500;">超话</div>
+                    </div>
+                    <div onclick="openBubblePage()" style="background:#f9f9f9;border-radius:14px;padding:16px 8px;cursor:pointer;text-align:center;">
+                        <div style="width:28px;height:28px;margin:0 auto 6px;border:1.5px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#000" stroke-width="2"><ellipse cx="12" cy="11" rx="9" ry="7"></ellipse><path d="M3 20l2.5-3"></path></svg></div>
+                        <div style="font-size:12px;font-weight:500;">泡泡</div>
+                    </div>
+                    <div onclick="openSwPage('sw-storyline')" style="background:#f9f9f9;border-radius:14px;padding:16px 8px;cursor:pointer;text-align:center;">
+                        <div style="width:28px;height:28px;margin:0 auto 6px;border:1.5px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#000" stroke-width="2"><path d="M3 17l4-8 4 4 3-6 4 10"></path><circle cx="19" cy="5" r="2" fill="#000" stroke="none"></circle></svg></div>
+                        <div style="font-size:12px;font-weight:500;">星途</div>
+                    </div>
+                    <div onclick="openSwPage('sw-dm')" style="background:#f9f9f9;border-radius:14px;padding:16px 8px;cursor:pointer;text-align:center;">
+                        <div style="width:28px;height:28px;margin:0 auto 6px;border:1.5px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#000" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg></div>
+                        <div style="font-size:12px;font-weight:500;">私信</div>
+                    </div>
+                    <div onclick="openSwPage('sw-schedule')" style="background:#f9f9f9;border-radius:14px;padding:16px 8px;cursor:pointer;text-align:center;">
+                        <div style="width:28px;height:28px;margin:0 auto 6px;border:1.5px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#000" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
+                        <div style="font-size:12px;font-weight:500;">今日行程</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 练习室子页 -->
+<div class="sub-page" id="sw-practice">
+    <div class="app-header">
+        <div class="header-btn-left" onclick="closeSwPage('sw-practice')"><svg viewBox="0 0 24 24" width="24" height="24" stroke="#000" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg></div>
+        <div>练习室</div>
+    </div>
+    <div class="sub-page-content" style="padding:25px;">
+        <div style="font-size:12px;color:#999;letter-spacing:2px;margin-bottom:5px;">每次练习 +1~5 属性，无上限</div>
+        <div style="font-size:11px;color:#ccc;margin-bottom:20px;">练习到一定程度可能触发意外剧情</div>
+        <div id="practice-list"></div>
+        <div id="practice-msg" style="text-align:center;color:#666;font-size:13px;margin-top:20px;min-height:40px;line-height:1.6;"></div>
+    </div>
+</div>
+
+<!-- 星途子页 -->
+<div class="sub-page" id="sw-storyline">
+    <div class="app-header">
+        <div class="header-btn-left" onclick="closeSwPage('sw-storyline')">
+            <svg viewBox="0 0 24 24" width="24" height="24" stroke="#000" fill="none">
+                <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+        </div>
+        <div>星途</div>
+        <div class="header-btn-right" id="sl-save-exit-btn" onclick="saveAndExitStoryline()" 
+             style="font-size:12px;color:#666;cursor:pointer;letter-spacing:1px;display:none;">
+            存档退出
+        </div>
+    </div>
+    <div class="sub-page-content" style="padding:25px;">
+        <!-- 选路线 + 存档列表 -->
+        <div id="sl-select">
+            <div style="font-size:13px;color:#999;letter-spacing:2px;margin-bottom:8px;text-align:center;">
+                选择你的出道路线
+            </div>
+            <div style="font-size:11px;color:#ccc;text-align:center;margin-bottom:25px;">
+                每次游玩随机生成，体验不同命运
+            </div>
+            <div id="sl-route-options" style="display:flex;flex-direction:column;gap:12px;"></div>
+            
+            <div id="sl-saves-area" style="margin-top:25px;">
+                <div style="height:1px;background:#f0f0f0;margin:0 0 20px;"></div>
+                <div style="font-size:13px;color:#999;letter-spacing:2px;margin-bottom:12px;text-align:center;">
+                    读取存档
+                </div>
+                <div id="sl-saves-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+            </div>
+        </div>
+        
+        <!-- 游玩中 -->
+        <div id="sl-play" style="display:none;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+                <div id="sl-route-label" style="font-size:11px;letter-spacing:2px;color:#999;"></div>
+                <div id="sl-save-name-tag" style="font-size:11px;color:#999;background:#f5f5f5;padding:3px 8px;border-radius:6px;">未命名</div>
+            </div>
+            <div id="sl-story-log" style="font-size:14px;line-height:2;color:#333;margin-bottom:20px;max-height:50vh;overflow-y:auto;"></div>
+            <div id="sl-loading" style="display:none;text-align:center;color:#ccc;font-size:13px;padding:15px;">生成中...</div>
+            <div id="sl-choices" style="display:flex;flex-direction:column;gap:10px;"></div>
+            <div id="sl-custom-area" style="display:none;margin-top:12px;">
+                <textarea id="sl-custom-input" placeholder="自己写接下来的走向..." 
+                    style="width:100%;padding:12px;border:1px solid #eee;border-radius:10px;font-size:13px;resize:none;height:80px;outline:none;"></textarea>
+                <button onclick="submitCustomChoice()" 
+                    style="margin-top:8px;width:100%;padding:11px;background:#000;color:#fff;border:none;border-radius:8px;font-size:13px;cursor:pointer;">
+                    提交
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 今日行程子页 -->
+<div class="sub-page" id="sw-schedule">
+    <div class="app-header">
+        <div class="header-btn-left" onclick="closeSwPage('sw-schedule')"><svg viewBox="0 0 24 24" width="24" height="24" stroke="#000" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg></div>
+        <div>今日行程</div>
+        <div class="header-btn-right" onclick="generateSchedule()" style="font-size:12px;color:#666;cursor:pointer;letter-spacing:1px;">刷新</div>
+    </div>
+    <div class="sub-page-content" style="padding:25px;">
+        <div style="font-size:12px;color:#ccc;margin-bottom:20px;">基于你的属性和剧情线随机生成</div>
+        <div id="sw-schedule-list">
+            <div style="text-align:center;color:#ccc;font-size:13px;padding:40px 0;">点右上角刷新今日行程</div>
+        </div>
+    </div>
+</div>
+<!-- ================= 超话子页 ================= -->
+<div class="sub-page" id="sw-superpost">
+    <div class="app-header">
+        <div class="header-btn-left" onclick="closeSwPage('sw-superpost')"><svg viewBox="0 0 24 24" width="24" height="24" stroke="#000" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg></div>
+        <div>超话</div>
+        <div class="header-btn-right" onclick="openSwPage('sw-post-compose')" style="font-size:22px; font-weight:200; line-height:1;">+</div>
+    </div>
+    <div class="sub-page-content" style="padding-bottom:20px;">
+        <div id="sw-post-list" style="padding:15px;">
+            <div style="text-align:center;color:#ccc;font-size:13px;padding:40px 0;">还没有帖子，点右上角发一条吧</div>
+        </div>
+    </div>
+</div>
+
+<!-- 发帖页 -->
+<div class="sub-page" id="sw-post-compose" style="z-index:50;">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:54px 20px 15px;border-bottom:1px solid #f0f0f0;">
+        <div onclick="closeSwPage('sw-post-compose')" style="font-size:14px;color:#666;cursor:pointer;">取消</div>
+        <div style="font-size:15px;font-weight:bold;">发超话</div>
+        <button id="sw-post-send-btn" onclick="submitSwPost()" style="background:#000;color:#fff;border:none;border-radius:20px;padding:7px 18px;font-size:13px;cursor:pointer;">发送</button>
+    </div>
+    <div style="padding:20px;flex:1;overflow-y:auto;">
+        <textarea id="sw-post-text" placeholder="分享新鲜事..." style="width:100%;min-height:180px;border:none;outline:none;font-size:15px;resize:none;line-height:1.7;"></textarea>
+        <div id="sw-post-img-preview" style="margin-top:10px;"></div>
+        <input type="file" id="sw-post-img-input" accept="image/*" style="display:none" onchange="previewPostImg(this)">
+    </div>
+    <div style="padding:12px 20px;border-top:1px solid #f0f0f0;display:flex;gap:20px;align-items:center;">
+        <div onclick="document.getElementById('sw-post-img-input').click()" style="cursor:pointer;">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#666" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+        </div>
+    </div>
+</div>
+
+<!-- 超话评论详情页 -->
+<div class="sub-page" id="sw-post-detail" style="z-index:55;">
+    <div class="app-header">
+        <div class="header-btn-left" onclick="closeSwPage('sw-post-detail')"><svg viewBox="0 0 24 24" width="24" height="24" stroke="#000" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg></div>
+        <div>帖子详情</div>
+    </div>
+    <div class="sub-page-content" id="sw-post-detail-content" style="padding:20px;"></div>
+</div>
+
+<!-- ================= 泡泡子页 ================= -->
+<div class="sub-page" id="sw-bubble">
+    <div style="background:#1a1a2e;padding:54px 20px 15px;display:flex;align-items:center;gap:12px;">
+        <div onclick="closeSwPage('sw-bubble')" style="cursor:pointer;"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg></div>
+        <div style="color:#fff;font-size:16px;font-weight:bold;letter-spacing:2px;">Bubble</div>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding-bottom:80px;">
+        <!-- 发消息区 -->
+        <div style="background:#1a1a2e;padding:20px;text-align:center;">
+            <div id="bubble-idol-avatar" style="width:70px;height:70px;border-radius:50%;background:#333;margin:0 auto 10px;overflow:hidden;border:2px solid rgba(255,255,255,0.2);">
+                <img id="bubble-avatar-img" style="width:100%;height:100%;object-fit:cover;" src="">
+            </div>
+            <div id="bubble-idol-name" style="color:#fff;font-size:16px;font-weight:bold;margin-bottom:4px;"></div>
+            <div style="color:rgba(255,255,255,0.4);font-size:11px;letter-spacing:2px;">给粉丝发一条消息</div>
+        </div>
+        <div style="padding:15px 20px;background:#f8f8f8;display:flex;gap:10px;align-items:flex-end;border-bottom:1px solid #eee;">
+            <textarea id="bubble-msg-input" placeholder="写下你想对粉丝说的话..." style="flex:1;border:1px solid #eee;border-radius:12px;padding:10px 14px;font-size:14px;resize:none;min-height:60px;outline:none;background:#fff;"></textarea>
+            <button onclick="sendBubbleMsg()" style="background:#1a1a2e;color:#fff;border:none;border-radius:20px;padding:10px 18px;font-size:13px;cursor:pointer;white-space:nowrap;">发送</button>
+        </div>
+        <!-- 粉丝回复列表 -->
+        <div id="bubble-replies" style="padding:10px 0;"></div>
+    </div>
+</div>
+
+<!-- 泡泡单人聊天页 -->
+<div class="sub-page" id="sw-bubble-chat" style="z-index:60;">
+    <div style="background:#1a1a2e;padding:54px 20px 15px;display:flex;align-items:center;gap:12px;">
+        <div onclick="closeSwPage('sw-bubble-chat')" style="cursor:pointer;"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg></div>
+        <div id="bubble-chat-fan-name" style="color:#fff;font-size:15px;font-weight:500;"></div>
+    </div>
+    <div id="bubble-chat-messages" style="flex:1;overflow-y:auto;padding:20px;background:#f0f0f5;display:flex;flex-direction:column;gap:12px;min-height:400px;"></div>
+    <div style="padding:12px 15px;background:#fff;border-top:1px solid #eee;display:flex;gap:10px;align-items:center;">
+        <input id="bubble-chat-input" type="text" placeholder="回复..." style="flex:1;border:1px solid #eee;border-radius:20px;padding:10px 16px;font-size:14px;outline:none;" onkeydown="if(event.key==='Enter')sendBubbleChatMsg()">
+        <button onclick="sendBubbleChatMsg()" style="background:#1a1a2e;color:#fff;border:none;border-radius:20px;padding:10px 18px;font-size:13px;cursor:pointer;">发送</button>
+    </div>
+</div>
+
+<!-- ================= 私信子页 ================= -->
+<div class="sub-page" id="sw-dm">
+    <div class="app-header">
+        <div class="header-btn-left" onclick="closeSwPage('sw-dm')"><svg viewBox="0 0 24 24" width="24" height="24" stroke="#000" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg></div>
+        <div>私信</div>
+        <div class="header-btn-right" onclick="generateDMs()" style="font-size:12px;letter-spacing:1px;color:#666;cursor:pointer;">刷新</div>
+    </div>
+    <div class="sub-page-content">
+        <div id="sw-dm-list" style="padding:0;">
+            <div style="text-align:center;color:#ccc;font-size:13px;padding:40px 0;">点右上角刷新，生成粉丝私信</div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= 美化 App ================= -->
+    <div class="app-page" id="app-beautify">
+        <div class="app-header">
+            <div class="header-btn-left" onclick="goHome()"><svg viewBox="0 0 24 24" width="24" height="24" stroke="#000" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg></div>
+            <div class="header-title">桌面美化</div>
+        </div>
+        <div class="sub-page-content profile-form">
+            <div style="background: #f9f9f9; padding: 15px; border-radius: 12px; margin-bottom: 15px;">
+                <h3 style="font-size: 14px; margin-bottom: 10px;">组件1 (左上角大图)</h3>
+                <button class="btn-upload" onclick="document.getElementById('file-top-left').click()">更换图片</button>
+                <input type="file" id="file-top-left" hidden accept="image/*" onchange="handleImageUpload(event, 'wg-top-left', 'bg')">
+            </div>
+            <div style="background: #f9f9f9; padding: 15px; border-radius: 12px; margin-bottom: 15px;">
+                <h3 style="font-size: 14px; margin-bottom: 10px;">组件3 (中间毛玻璃)</h3>
+                <button class="btn-upload" onclick="document.getElementById('file-mid-1').click()">换图 1</button>
+                <input type="file" id="file-mid-1" hidden accept="image/*" onchange="handleImageUpload(event, 'wg-mid-1', 'bg')">
+                <button class="btn-upload" onclick="document.getElementById('file-mid-2').click()">换图 2</button>
+                <input type="file" id="file-mid-2" hidden accept="image/*" onchange="handleImageUpload(event, 'wg-mid-2', 'bg')">
+                <button class="btn-upload" onclick="document.getElementById('file-mid-3').click()">换图 3</button>
+                <input type="file" id="file-mid-3" hidden accept="image/*" onchange="handleImageUpload(event, 'wg-mid-3', 'bg')">
+                <textarea id="in-mid-text" placeholder="输入你想写的文案..."></textarea>
+            </div>
+            <div style="background: #f9f9f9; padding: 15px; border-radius: 12px; margin-bottom: 15px;">
+                <h3 style="font-size: 14px; margin-bottom: 10px;">组件2 (右下角头像)</h3>
+                <button class="btn-upload" onclick="document.getElementById('file-br').click()">更换头像</button>
+                <input type="file" id="file-br" hidden accept="image/*" onchange="handleImageUpload(event, 'wg-br-img', 'src')">
+                <input type="text" id="in-br-text" placeholder="修改名字 (例如: @李泽言)">
+            </div>
+            <button class="btn-black" onclick="saveBeautifyText()">保存文字修改</button>
+        </div>
+    </div>
+
+    <!-- ================= 聊天 App ================= -->
+    <div class="app-page" id="app-chat">
+        <div class="app-header" id="main-header">
+            <div class="header-title" id="header-title">聊天</div>
+            <div class="header-btn-right" id="header-add-btn" style="display:none;" onclick="openSubPage('sub-add-friend')"><svg viewBox="0 0 24 24" width="20" height="20" stroke="#000" fill="none" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></div>
+        </div>
+
+        <div class="chat-app-container">
+            <div class="tab-content active" id="tab-chat"><div id="chat-list-container"><div style="text-align:center; padding: 50px; color:#ccc; font-size:12px;">暂无聊天，请先去联系人添加梦角</div></div></div>
+            <div class="tab-content" id="tab-contact">
+                <div class="list-item" onclick="openSubPage('sub-new-friend')">
+                    <div class="avatar-box" style="background:#000;"><svg viewBox="0 0 24 24" width="24" height="24" stroke="#fff" fill="none"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg></div>
+                    <div class="item-info"><div class="item-name">新的朋友 <span id="new-friend-dot" class="red-dot" style="display:none;"></span></div></div>
+                </div>
+                <div style="padding: 5px 20px; background:#f9f9f9; font-size:12px; color:#999;">我的梦角</div>
+                <div id="contact-list-container"></div>
+            </div>
+            <div class="tab-content" id="tab-discover">
+                <div class="list-item" onclick="openMoments()"><svg viewBox="0 0 24 24" width="20" height="20" stroke="#000" fill="none" style="margin-right:15px;"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="3"></circle></svg> 朋友圈</div>
+                <div class="list-item" onclick="openSubPage('sub-assets')"><svg viewBox="0 0 24 24" width="20" height="20" stroke="#000" fill="none" style="margin-right:15px;"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2"></circle></svg> 资产</div>
+            </div>
+            <div class="tab-content" id="tab-me">
+                <div class="profile-form">
+                    <div style="font-size:18px; font-weight:bold; margin-bottom:20px; text-align:center;">建立你的梦幻档案</div>
+                    <div class="avatar-upload-box" onclick="document.getElementById('upload-my-avatar').click()"><img id="my-avatar-img" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="><div class="upload-hint">更换头像</div></div>
+                    <input type="file" id="upload-my-avatar" hidden accept="image/*" onchange="handleAvatarUpload(event, 'my-avatar-img', 'user')">
+                    <div class="form-group"><label>姓名 / 昵称</label><input type="text" id="my-name" placeholder="例如：小樱"></div>
+                    <div style="display:flex; gap:10px;"><div class="form-group" style="flex:1;"><label>性别</label><input type="text" id="my-gender" placeholder="女"></div><div class="form-group" style="flex:1;"><label>MBTI</label><input type="text" id="my-mbti" placeholder="INFP"></div></div>
+                    <div class="form-group"><label>外貌特征</label><input type="text" id="my-looks" placeholder="银发蓝瞳，165cm，可爱风"></div>
+                    <div class="form-group"><label>我的人设 / 性格</label><textarea id="my-persona" placeholder="表面高冷其实是个笨蛋美女..."></textarea></div>
+                    <button class="btn-black" onclick="saveProfile()">保存档案</button>
+                </div>
+            </div>
+            <div class="bottom-nav">
+                <div class="nav-item active" onclick="switchTab('chat', this)"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg><span>聊天</span></div>
+                <div class="nav-item" onclick="switchTab('contact', this)"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg><span>联系人</span></div>
+                <div class="nav-item" onclick="switchTab('discover', this)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg><span>发现</span></div>
+                <div class="nav-item" onclick="switchTab('me', this)"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg><span>我的</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 朋友圈 (Moments) ================= -->
+    <div class="moments-page" id="page-moments">
+        <div class="moments-header">
+            <svg onclick="closeMoments()" viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            <svg onclick="openSubPage('sub-publish-moment')" viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="8" width="18" height="12" rx="2"></rect><circle cx="12" cy="14" r="3"></circle><line x1="8" y1="5" x2="16" y2="5"></line></svg>
+        </div>
+        <div class="moments-content">
+            <!-- 双击更换背景 -->
+            <div class="moments-cover" id="moments-cover-bg" ondblclick="document.getElementById('upload-moment-bg').click()">
+                <div class="moments-user-info">
+                    <span class="name" id="moment-my-name">我</span>
+                    <img id="moment-my-avatar" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=">
+                </div>
+                <div style="position:absolute; top:10px; right:10px; color:rgba(0,0,0,0.3); font-size:10px; pointer-events:none;">双击更换背景</div>
+            </div>
+            <input type="file" id="upload-moment-bg" hidden accept="image/*" onchange="handleMomentBgUpload(event)">
+            
+            <div id="moments-feed">
+                <!-- 动态列表 -->
+            </div>
+        </div>
+        <!-- 评论输入框 -->
+        <div class="comment-input-bar" id="comment-input-bar">
+            <input type="text" id="moment-comment-input" placeholder="评论...">
+            <button onclick="submitMomentComment()">发送</button>
+        </div>
+    </div>
+
+    <!-- 发布朋友圈 -->
+    <div class="sub-page" id="sub-publish-moment" style="z-index: 40;">
+        <div class="app-header">
+            <div class="header-btn-left" onclick="closeSubPage('sub-publish-moment')" style="font-weight:normal;">取消</div>
+            <div class="header-btn-right" onclick="publishMoment()" style="color:#07c160;">发表</div>
+        </div>
+        <div class="sub-page-content profile-form">
+            <textarea id="publish-text" placeholder="这一刻的想法..." style="border:none; background:#fff; height:120px; font-size:16px;"></textarea>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <img id="publish-img-preview" src="" style="width:100px; height:100px; object-fit:cover; border-radius:8px; display:none; border: 1px solid #eee;">
+                <div onclick="document.getElementById('upload-moment-img').click()" style="width:100px; height:100px; background:#f0f0f0; border-radius:8px; display:flex; justify-content:center; align-items:center; cursor:pointer;">
+                    <svg viewBox="0 0 24 24" width="30" height="30" stroke="#ccc" fill="none"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                </div>
+            </div>
+            <input type="file" id="upload-moment-img" hidden accept="image/*" onchange="handleMomentImgUpload(event)">
+        </div>
+    </div>
+
+    <!-- ================= 其他二级页面 (z-index: 40 解决遮挡) ================= -->
+    <div class="sub-page" id="sub-assets"><div class="app-header"><div class="header-btn-left" onclick="closeSubPage('sub-assets')"><svg viewBox="0 0 24 24" width="24" height="24" stroke="#000" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg></div><div class="header-title">我的资产</div></div><div class="sub-page-content" style="background: #f5f5f5;"><div style="background: #07c160; color: white; padding: 50px 20px 40px; text-align: center;"><div style="font-size: 14px; opacity: 0.9;">我的零钱</div><div style="font-size: 40px; font-weight: bold; margin-top: 10px;">¥ <span id="balance-display">10000.00</span></div></div><div style="padding: 30px 20px;"><button class="btn-black" style="background: #07c160;" onclick="modifyBalance()">修改余额</button></div></div></div>
+    
+    <div class="sub-page" id="sub-add-friend"><div class="app-header"><div class="header-btn-left" onclick="closeSubPage('sub-add-friend')"><svg viewBox="0 0 24 24" width="24" height="24" stroke="#000" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg></div><div class="header-title">创建梦角</div></div><div class="sub-page-content profile-form"><div class="avatar-upload-box" onclick="document.getElementById('upload-new-npc-avatar').click()"><img id="new-npc-avatar-img" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="><div class="upload-hint">上传头像</div></div><input type="file" id="upload-new-npc-avatar" hidden accept="image/*" onchange="handleAvatarUpload(event, 'new-npc-avatar-img', 'newNpc')"><div class="form-group"><label>梦角姓名</label><input type="text" id="npc-name" placeholder="例如：xx"></div><div class="form-group"><label>梦角设定 (职业/性格/对你的态度)</label><textarea id="npc-persona" placeholder="性格傲娇毒舌，但其实非常宠我..."></textarea></div><button class="btn-black" onclick="sendFriendRequest()">发送添加请求</button></div></div>
+    
+    <div class="sub-page" id="sub-new-friend"><div class="app-header"><div class="header-btn-left" onclick="closeSubPage('sub-new-friend')"><svg viewBox="0 0 24 24" width="24" height="24" stroke="#000" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg></div><div class="header-title">新的朋友</div></div><div class="sub-page-content" id="request-list" style="padding: 20px;"><div style="text-align:center; color:#ccc; font-size:12px; margin-top:50px;">暂无好友申请</div></div></div>
+    
+    <!-- 编辑梦角 -->
+    <div class="sub-page" id="sub-edit-npc"><div class="app-header"><div class="header-btn-left" onclick="closeSubPage('sub-edit-npc')"><svg viewBox="0 0 24 24" width="24" height="24" stroke="#000" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg></div><div class="header-title">编辑梦角</div></div><div class="sub-page-content profile-form"><div class="avatar-upload-box" onclick="document.getElementById('upload-edit-npc-avatar').click()"><img id="edit-npc-avatar-img" src=""><div class="upload-hint">更换头像</div></div><input type="file" id="upload-edit-npc-avatar" hidden accept="image/*" onchange="handleAvatarUpload(event, 'edit-npc-avatar-img', 'editNpc')"><div class="form-group"><label>梦角姓名</label><input type="text" id="edit-npc-name"></div><div class="form-group"><label>梦角设定</label><textarea id="edit-npc-persona"></textarea></div>
+    <div class="form-group"><label>发朋友圈频率</label><select id="edit-npc-moment-freq"><option value="0">不发</option><option value="300000">每5分钟</option><option value="3600000">每小时</option></select></div>
+    <button class="btn-black" onclick="saveEditNpc()">保存修改</button></div></div>
+
+    <!-- ================= 梦幻聊天室 ================= -->
+    <div class="chat-room-page" id="chat-room">
+        <div class="chat-header-transparent"><svg onclick="closeChatRoom()" viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg><span id="room-title" style="font-weight:bold; font-size:16px;">梦角名字</span><svg onclick="openEditNpc()" viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></div>
+        <div class="chat-messages" id="message-list"></div>
+        <div class="chat-input-container">
+            <div class="chat-input-bar"><div class="icon-btn" onclick="togglePlusMenu()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></div><input type="text" id="chat-input" onkeypress="handleEnter(event)"><div class="icon-btn" onclick="sendMessage()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg></div></div>
+            <div class="chat-plus-menu" id="chat-plus-menu"><div class="plus-menu-item" onclick="sendMoneyAction('转账')"><div class="plus-icon"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2"></circle></svg></div><span>转账</span></div><div class="plus-menu-item" onclick="sendMoneyAction('发红包')"><div class="plus-icon"><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"></rect><path d="M12 10v4"></path><path d="M10 12h4"></path></svg></div><span>发红包</span></div></div>
+        </div>
+    </div>
+
+    <div class="home-indicator" id="home-indicator" onclick="goHome()"></div>
+</div>
+
+<script>
+    // 纯白占位图 Base64
+    const WHITE_B64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+
+    // --- 基础逻辑 ---
+    function updateClock() { document.getElementById('clock').innerText = new Date().getHours() + ':' + String(new Date().getMinutes()).padStart(2, '0'); }
+    setInterval(updateClock, 1000); updateClock();
+
+    function openApp(appId) { 
+        document.getElementById(appId).classList.add('active'); 
+        if(appId === 'app-chat') { document.getElementById('status-bar').classList.remove('light-text'); document.getElementById('home-indicator').classList.remove('light'); }
+    }
+    function goHome() { 
+        document.querySelectorAll('.app-page, .sub-page, .chat-room-page, .moments-page').forEach(el => el.classList.remove('active')); 
+        document.getElementById('status-bar').classList.remove('light-text'); document.getElementById('home-indicator').classList.remove('light');
+    }
+    function openSubPage(id) { document.getElementById(id).classList.add('active'); }
+    function closeSubPage(id) { document.getElementById(id).classList.remove('active'); }
+
+    function switchTab(tabName, el) {
+        document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+        document.getElementById('tab-' + tabName).classList.add('active');
+        el.classList.add('active');
+        const headerTitle = document.getElementById('header-title');
+        const addBtn = document.getElementById('header-add-btn');
+        if(tabName === 'chat') { headerTitle.innerText = '聊天'; addBtn.style.display = 'none'; }
+        if(tabName === 'contact') { headerTitle.innerText = '联系人'; addBtn.style.display = 'block'; }
+        if(tabName === 'discover') { headerTitle.innerText = '发现'; addBtn.style.display = 'none'; }
+        if(tabName === 'me') { headerTitle.innerText = '我的档案'; addBtn.style.display = 'none'; }
+    }
+
+    // --- 数据状态 ---
+    let userProfile = { name: '我', gender: '女', mbti: '未知', looks: '好看', persona: '温柔', avatar: WHITE_B64 };
+    let currentNpc = null;
+    let tempNewNpcAvatar = WHITE_B64;
+    let chatHistory = [];
+    let userBalance = 10000.00;
+    let pendingActions = {}; 
+    let momentsData = [];
+    let currentCommentPostId = null;
+    let npcMomentInterval = null;
+
+    // --- 美化 App ---
+    function handleImageUpload(event, targetId, type) {
+        const file = event.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const base64Image = e.target.result;
+            const el = document.getElementById(targetId);
+            if (type === 'bg') el.style.backgroundImage = `url('${base64Image}')`; else if (type === 'src') el.src = base64Image;
+            const btn = event.target.previousElementSibling;
+            if(btn.tagName === 'BUTTON') { const originalText = btn.innerText; btn.innerText = "成功 ✓"; setTimeout(() => btn.innerText = originalText, 2000); }
+        }; reader.readAsDataURL(file);
+    }
+    function saveBeautifyText() {
+        const midText = document.getElementById('in-mid-text').value; const brText = document.getElementById('in-br-text').value;
+        if(midText) document.getElementById('wg-mid-text').innerHTML = midText.replace(/\n/g, '<br>');
+        if(brText) document.getElementById('wg-br-text').innerText = brText; alert('文字保存成功！');
+    }
+
+    // --- 资产系统 ---
+    function updateBalanceDisplay() { document.getElementById('balance-display').innerText = userBalance.toFixed(2); }
+    function modifyBalance() { const newBal = prompt("请输入你想修改的余额：", userBalance); if(newBal !== null && !isNaN(newBal)) { userBalance = parseFloat(newBal); updateBalanceDisplay(); } }
+
+    // --- 头像与档案 ---
+    function handleAvatarUpload(event, imgElementId, dataKey) {
+        const file = event.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const base64 = e.target.result; document.getElementById(imgElementId).src = base64;
+            if (dataKey === 'user') { userProfile.avatar = base64; document.getElementById('moment-my-avatar').src = base64; }
+            if (dataKey === 'newNpc') tempNewNpcAvatar = base64;
+            if (dataKey === 'editNpc') currentNpc.avatar = base64;
+        }; reader.readAsDataURL(file);
+    }
+    function saveProfile() {
+        userProfile.name = document.getElementById('my-name').value || '我';
+        userProfile.gender = document.getElementById('my-gender').value || '女';
+        userProfile.mbti = document.getElementById('my-mbti').value || '未知';
+        userProfile.looks = document.getElementById('my-looks').value || '好看';
+        userProfile.persona = document.getElementById('my-persona').value || '温柔';
+        document.getElementById('moment-my-name').innerText = userProfile.name;
+        alert('档案保存成功！AI现在会牢记你的人设了！'); updateSystemPrompt();
+    }
+
+    // --- 添加好友 ---
+    function sendFriendRequest() {
+        const name = document.getElementById('npc-name').value; const persona = document.getElementById('npc-persona').value;
+        if(!name) return alert('请输入梦角名字');
+        currentNpc = { name, persona, avatar: tempNewNpcAvatar, momentFreq: 0 }; closeSubPage('sub-add-friend');
+        setTimeout(() => {
+            document.getElementById('new-friend-dot').style.display = 'inline-block';
+            document.getElementById('request-list').innerHTML = `<div class="list-item" style="background:#f9f9f9; border-radius:12px;"><div class="avatar-box"><img src="${currentNpc.avatar}"></div><div class="item-info"><div class="item-name">${name}</div><div class="item-desc">"你好，我是${name}，很高兴认识你。"</div></div><button style="padding:6px 12px; background:#000; color:#fff; border:none; border-radius:6px; font-size:12px;" onclick="acceptFriend()">接受</button></div>`;
+        }, 1000);
+    }
+    function acceptFriend() {
+        document.getElementById('new-friend-dot').style.display = 'none';
+        document.getElementById('request-list').innerHTML = '<div style="text-align:center; color:#ccc; font-size:12px; margin-top:50px;">暂无好友申请</div>';
+        closeSubPage('sub-new-friend'); updateContactList(); updateSystemPrompt();
+    }
+
+    // --- 核心：全局记忆互通的系统提示词 ---
+    function updateSystemPrompt() {
+        if(!currentNpc) return;
+        
+        let momentsContext = momentsData.slice(0, 3).map(m => `${m.authorName}发了朋友圈: ${m.content}`).join('；');
+        let contextStr = momentsContext ? `\n【朋友圈动态】最近的朋友圈：${momentsContext}` : '';
+
+        const systemPrompt = `【最高指令】你现在完全沉浸在角色：${currentNpc.name} 中。你的核心设定：${currentNpc.persona}。正在和你聊天的人是：${userProfile.name}。她的设定：性别${userProfile.gender}，MBTI是${userProfile.mbti}。她的外貌：${userProfile.looks}。她的性格：${userProfile.persona}。${contextStr}
+        【互动要求】1. 严格按照你的设定回复，语气、口癖都要符合！2. 必须在聊天中体现出你记得她的设定和朋友圈互动。3. 绝对不能说自己是AI，不能出戏！
+        【重要格式：分句发送】如果你想连续发送多条消息，请务必使用符号 | 将句子隔开！例如：你在干嘛|我好想你
+        【特殊动作指令】
+        - 主动发红包加：[发红包:金额]
+        - 主动转账加：[转账:金额]
+        - 收下红包加：[领取]
+        - 退回转账加：[退回转账]
+        - 如果你答应我要发朋友圈，或者你想主动发朋友圈，请在回复末尾加上：[发朋友圈:你要发的文案内容]`;
+        
+        if(chatHistory.length === 0) chatHistory = [{ role: "system", content: systemPrompt }]; 
+        else chatHistory[0].content = systemPrompt;
+    }
+
+    function updateContactList() {
+        if (!currentNpc) return;
+        document.getElementById('contact-list-container').innerHTML = `<div class="list-item" onclick="openChatRoom()"><div class="avatar-box"><img src="${currentNpc.avatar}"></div><div class="item-info"><div class="item-name">${currentNpc.name}</div></div></div>`;
+        document.getElementById('chat-list-container').innerHTML = `<div class="list-item" onclick="openChatRoom()"><div class="avatar-box"><img src="${currentNpc.avatar}"></div><div class="item-info"><div class="item-name">${currentNpc.name}</div><div class="item-desc">点击继续聊天...</div></div></div>`;
+    }
+
+    function openEditNpc() { 
+        document.getElementById('edit-npc-avatar-img').src = currentNpc.avatar; 
+        document.getElementById('edit-npc-name').value = currentNpc.name; 
+        document.getElementById('edit-npc-persona').value = currentNpc.persona; 
+        document.getElementById('edit-npc-moment-freq').value = currentNpc.momentFreq || "0";
+        openSubPage('sub-edit-npc'); 
+    }
+    
+    function saveEditNpc() { 
+        currentNpc.name = document.getElementById('edit-npc-name').value; 
+        currentNpc.persona = document.getElementById('edit-npc-persona').value; 
+        currentNpc.momentFreq = parseInt(document.getElementById('edit-npc-moment-freq').value);
+        document.getElementById('room-title').innerText = currentNpc.name; 
+        updateContactList(); updateSystemPrompt(); closeSubPage('sub-edit-npc'); 
+        startNpcMomentTimer();
+        alert('人设修改成功！'); 
+    }
+
+    // --- 朋友圈逻辑 ---
+    function openMoments() {
+        document.getElementById('page-moments').classList.add('active');
+        document.getElementById('status-bar').classList.add('light-text');
+        renderMoments();
+    }
+    function closeMoments() {
+        document.getElementById('page-moments').classList.remove('active');
+        document.getElementById('status-bar').classList.remove('light-text');
+        document.getElementById('comment-input-bar').classList.remove('active');
+    }
+
+    function handleMomentBgUpload(event) {
+        const file = event.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) { document.getElementById('moments-cover-bg').style.backgroundImage = `url('${e.target.result}')`; };
+        reader.readAsDataURL(file);
+    }
+
+    let tempMomentImg = "";
+    function handleMomentImgUpload(event) {
+        const file = event.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) { tempMomentImg = e.target.result; document.getElementById('publish-img-preview').src = tempMomentImg; document.getElementById('publish-img-preview').style.display = 'block'; };
+        reader.readAsDataURL(file);
+    }
+
+    function publishMoment() {
+        const text = document.getElementById('publish-text').value;
+        if(!text && !tempMomentImg) return alert('写点什么吧~');
+        
+        const newPost = {
+            id: Date.now(), isNpc: false, authorName: userProfile.name, authorAvatar: userProfile.avatar,
+            content: text, image: tempMomentImg, time: "刚刚", likes: [], comments: []
+        };
+        momentsData.unshift(newPost);
+        
+        document.getElementById('publish-text').value = '';
+        document.getElementById('publish-img-preview').style.display = 'none';
+        tempMomentImg = "";
+        closeSubPage('sub-publish-moment');
+        updateSystemPrompt(); // 更新AI记忆
+        renderMoments();
+
+        // 核心：用户发朋友圈后，AI 8秒后自动评论
+        if(currentNpc) {
+            setTimeout(() => { triggerNpcCommentOnUserMoment(newPost); }, 8000);
+        }
+    }
+
+    function deleteMoment(id) {
+        if(confirm('确定删除这条朋友圈吗？')) {
+            momentsData = momentsData.filter(p => p.id !== id);
+            updateSystemPrompt(); // 更新AI记忆
+            renderMoments();
+        }
+    }
+
+    function renderMoments() {
+        const feed = document.getElementById('moments-feed');
+        feed.innerHTML = '';
+        momentsData.forEach(post => {
+            let likesHtml = '';
+            if(post.likes.length > 0) {
+                likesHtml = `<div class="moment-likes"><svg viewBox="0 0 24 24" fill="none"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg> ${post.likes.join(', ')}</div>`;
+            }
+            let commentsHtml = post.comments.map(c => `<div class="moment-comment"><span class="c-name">${c.author}:</span> ${c.text}</div>`).join('');
+            let commentsArea = (likesHtml || commentsHtml) ? `<div class="moment-comments-area">${likesHtml}${commentsHtml}</div>` : '';
+            
+            const isLiked = post.likes.includes(userProfile.name);
+            const heartFill = isLiked ? '#576b95' : 'none';
+
+            feed.innerHTML += `
+                <div class="moment-item">
+                    <img class="moment-avatar" src="${post.authorAvatar}">
+                    <div class="moment-body">
+                        <div class="moment-name">${post.authorName}</div>
+                        ${post.content ? `<div class="moment-text">${post.content}</div>` : ''}
+                        ${post.image ? `<img class="moment-img" src="${post.image}">` : ''}
+                        <div class="moment-footer">
+                            <div style="display:flex; gap:10px; align-items:center;">
+                                <span>${post.time}</span>
+                                ${!post.isNpc ? `<span style="color:#576b95; cursor:pointer;" onclick="deleteMoment(${post.id})">删除</span>` : ''}
+                            </div>
+                            <div class="moment-actions">
+                                <!-- 一键回复  -->
+                                <svg onclick="forceAIToComment(${post.id})" viewBox="0 0 24 24" fill="none" stroke="#576b95" stroke-width="2" title="一键让梦角回复"><path d="M12 2l3 6 6 3-6 3-3 6-3-6-6-3 6-3z"></path></svg>
+                                <!-- 点赞 -->
+                                <svg onclick="toggleLike(${post.id})" viewBox="0 0 24 24" fill="${heartFill}"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                                <!-- 评论 -->
+                                <svg onclick="openCommentInput(${post.id})" viewBox="0 0 24 24" fill="none"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                            </div>
+                        </div>
+                        ${commentsArea}
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function toggleLike(postId) {
+        const post = momentsData.find(p => p.id === postId);
+        const idx = post.likes.indexOf(userProfile.name);
+        if(idx > -1) post.likes.splice(idx, 1); else post.likes.push(userProfile.name);
+        renderMoments();
+    }
+
+    function openCommentInput(postId) {
+        currentCommentPostId = postId;
+        const bar = document.getElementById('comment-input-bar');
+        bar.classList.add('active');
+        document.getElementById('moment-comment-input').focus();
+    }
+
+    async function submitMomentComment() {
+        const input = document.getElementById('moment-comment-input');
+        const text = input.value.trim();
+        if(!text) return;
+        
+        const post = momentsData.find(p => p.id === currentCommentPostId);
+        post.comments.push({ author: userProfile.name, text: text });
+        input.value = '';
+        document.getElementById('comment-input-bar').classList.remove('active');
+        renderMoments();
+
+        // 核心：缩短为 8 秒后 AI 自动回复
+        if(post.isNpc) {
+            setTimeout(() => { triggerNpcMomentReply(post, text); }, 8000); 
+        }
+    }
+
+    // --- AI 自动发朋友圈 & 回复 (结合聊天记忆) ---
+    function startNpcMomentTimer() {
+        if(npcMomentInterval) clearInterval(npcMomentInterval);
+        if(currentNpc && currentNpc.momentFreq > 0) {
+            npcMomentInterval = setInterval(() => { generateNpcMoment(); }, currentNpc.momentFreq);
+        }
+    }
+
+    async function generateNpcMoment() {
+        if(!currentNpc) return;
+        const prompt = `[系统提示：请结合我们最近的聊天记录以及你的设定“${currentNpc.persona}”，发布一条微信朋友圈动态。直接输出动态内容，长短不限，不要带引号，不要多余解释，不要包含任何动作指令，绝对不要使用“|”符号。]`;
+        const tempHistory = [...chatHistory, { role: "user", content: prompt }];
+        try {
+            const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${API_KEY}` }, body: JSON.stringify({ model: MODEL, messages: tempHistory }) });
+            const data = await response.json(); let reply = data.choices[0].message.content.trim().replace(/\|/g, ' ');
+            momentsData.unshift({ id: Date.now(), isNpc: true, authorName: currentNpc.name, authorAvatar: currentNpc.avatar, content: reply, image: "", time: "刚刚", likes: [], comments: [] });
+            updateSystemPrompt(); // 更新AI记忆
+            if(document.getElementById('page-moments').classList.contains('active')) renderMoments();
+        } catch (error) { console.error("自动发朋友圈失败", error); }
+    }
+
+    async function triggerNpcMomentReply(post, userComment) {
+        const prompt = `[系统提示：我在你的朋友圈动态“${post.content}”下评论了：“${userComment}”。请结合我们的聊天记录和你的设定，回复我的评论。直接输出回复内容，长短不限，不要带引号，不要包含动作指令，绝对不要使用“|”符号。]`;
+        const tempHistory = [...chatHistory, { role: "user", content: prompt }];
+        try {
+            const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${API_KEY}` }, body: JSON.stringify({ model: MODEL, messages: tempHistory }) });
+            const data = await response.json(); let reply = data.choices[0].message.content.trim().replace(/\|/g, ' ');
+            post.comments.push({ author: currentNpc.name, text: `回复 ${userProfile.name}: ${reply}` });
+            if(document.getElementById('page-moments').classList.contains('active')) renderMoments();
+        } catch (error) { console.error("朋友圈回复失败", error); }
+    }
+
+    async function triggerNpcCommentOnUserMoment(post) {
+        const prompt = `[系统提示：我在朋友圈发布了一条动态：“${post.content}”。请结合我们的聊天记录和你的设定，在我的朋友圈下评论。直接输出评论内容，长短不限，不要带引号，不要包含动作指令，绝对不要使用“|”符号。]`;
+        const tempHistory = [...chatHistory, { role: "user", content: prompt }];
+        try {
+            const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${API_KEY}` }, body: JSON.stringify({ model: MODEL, messages: tempHistory }) });
+            const data = await response.json(); let reply = data.choices[0].message.content.trim().replace(/\|/g, ' ');
+            post.comments.push({ author: currentNpc.name, text: reply });
+            if(document.getElementById('page-moments').classList.contains('active')) renderMoments();
+        } catch (error) { console.error("朋友圈评论失败", error); }
+    }
+
+    // --- 一键回复 (AI 魔法棒) ---
+    async function forceAIToComment(postId) {
+        if(!currentNpc) return alert("请先添加梦角！");
+        const post = momentsData.find(p => p.id === postId);
+        if(!post) return;
+
+        let prompt = "";
+        if (post.isNpc) {
+            prompt = `[系统提示：这是你发的朋友圈：“${post.content}”。请结合我们的聊天记录，在下面补充一条评论，或者回复我的评论。直接输出评论内容，长短不限，不要带引号，绝对不要使用“|”符号。]`;
+        } else {
+            prompt = `[系统提示：我在朋友圈发布了一条动态：“${post.content}”。请结合我们的聊天记录和你的设定，在我的朋友圈下评论。直接输出评论内容，长短不限，不要带引号，绝对不要使用“|”符号。]`;
+        }
+
+        const tempHistory = [...chatHistory, { role: "user", content: prompt }];
+        try {
+            const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${API_KEY}` }, body: JSON.stringify({ model: MODEL, messages: tempHistory }) });
+            const data = await response.json();
+            let reply = data.choices[0].message.content.trim().replace(/\|/g, ' ');
+            post.comments.push({ author: currentNpc.name, text: reply });
+            if(document.getElementById('page-moments').classList.contains('active')) renderMoments();
+        } catch (error) { console.error("一键回复失败", error); alert("网络请求失败，请重试"); }
+    }
+
+    // --- 聊天室逻辑 ---
+    const API_URL = "https://api.gemai.cc/v1/chat/completions";
+    const API_KEY = "sk-M3y6zOWCtevVQxoz5QVhRHazz2kre05J3c1tcxva5rKkPRwp";
+    const MODEL = "[满血A]gemini-2.5-flash";
+
+    function openChatRoom() { document.getElementById('chat-room').classList.add('active'); document.getElementById('status-bar').classList.add('light-text'); document.getElementById('home-indicator').classList.add('light'); document.getElementById('room-title').innerText = currentNpc.name; if(document.getElementById('message-list').children.length === 0) appendMessage('bot', '我们已经是好友啦，开始聊天吧！'); }
+    function closeChatRoom() { document.getElementById('chat-room').classList.remove('active'); document.getElementById('status-bar').classList.remove('light-text'); document.getElementById('home-indicator').classList.remove('light'); }
+    function togglePlusMenu() { document.getElementById('chat-plus-menu').classList.toggle('active'); }
+
+    function sendMoneyAction(type) {
+        const amountStr = prompt(`请输入${type}金额：`, type === '转账' ? '520' : '88');
+        if(!amountStr || isNaN(amountStr)) return; const amount = parseFloat(amountStr);
+        if(amount > userBalance) return alert('余额不足！请去【发现】->【资产】修改余额。');
+        userBalance -= amount; updateBalanceDisplay();
+        const actionId = 'act_' + Date.now(); pendingActions[actionId] = { type, amount, status: 'pending', sender: 'me' };
+        const html = `<div class="action-bubble" id="${actionId}"><div class="action-icon"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg></div><div class="action-info"><div class="action-title">¥ ${amount.toFixed(2)}</div><div class="action-status">${type}</div></div></div>`;
+        appendMessage('me', html, true);
+        const sysMsg = `[系统提示：我向你发送了${type}，金额：${amount}元。请在回复中决定是否收下，收下请包含[领取]，退回请包含[退回转账]]`;
+        chatHistory.push({ role: "user", content: sysMsg }); sendMessage(sysMsg, true, actionId); togglePlusMenu();
+        setTimeout(() => {
+            if(pendingActions[actionId] && pendingActions[actionId].status === 'pending') {
+                pendingActions[actionId].status = 'returned'; userBalance += amount; updateBalanceDisplay();
+                document.getElementById(actionId).classList.add('claimed'); document.getElementById(actionId).querySelector('.action-status').innerText = '已过期退回';
+                appendSystemMessage(`你的${type}已超过24小时未领取，已自动退回至余额。`);
+            }
+        }, 15000);
+    }
+
+    function claimAIAcion(element, amount, type) {
+        if(element.classList.contains('claimed')) return;
+        element.classList.add('claimed'); element.querySelector('.action-status').innerText = '已领取';
+        userBalance += amount; updateBalanceDisplay(); appendSystemMessage(`你领取了${currentNpc.name}的${type}，已存入余额。`);
+    }
+
+    function handleEnter(e) { if(e.key === 'Enter') sendMessage(); }
+    function appendSystemMessage(text) { const list = document.getElementById('message-list'); const div = document.createElement('div'); div.className = 'sys-msg'; div.innerHTML = `<span>${text}</span>`; list.appendChild(div); list.scrollTop = list.scrollHeight; }
+
+    async function sendMessage(textOverride = null, isSystem = false, relatedActionId = null) {
+        const input = document.getElementById('chat-input'); const text = isSystem ? textOverride : input.value.trim();
+        if(!text && !isSystem) return;
+        if (!isSystem) { appendMessage('me', text); input.value = ''; chatHistory.push({ role: "user", content: text }); }
+        let typingId = appendMessage('bot', '...');
+
+        try {
+            const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${API_KEY}` }, body: JSON.stringify({ model: MODEL, messages: chatHistory }) });
+            const data = await response.json(); let reply = data.choices[0].message.content;
+            
+            let claimed = false; let returned = false; let aiSendRedPacket = null; let aiSendTransfer = null;
+            
+            // 解析动作指令
+            if (reply.includes('[领取]')) { claimed = true; reply = reply.replace(/\[领取\]/g, ''); }
+            if (reply.includes('[退回转账]')) { returned = true; reply = reply.replace(/\[退回转账\]/g, ''); }
+            const rpMatch = reply.match(/\[发红包:([\d.]+)\]/); if (rpMatch) { aiSendRedPacket = parseFloat(rpMatch[1]); reply = reply.replace(rpMatch[0], ''); }
+            const tfMatch = reply.match(/\[转账:([\d.]+)\]/); if (tfMatch) { aiSendTransfer = parseFloat(tfMatch[1]); reply = reply.replace(tfMatch[0], ''); }
+            
+            // 核心：拦截 AI 在聊天中发朋友圈的指令，静默发布到朋友圈功能中
+            const momentMatch = reply.match(/\[发朋友圈:(.+?)\]/);
+            if (momentMatch) {
+                const momentContent = momentMatch[1];
+                reply = reply.replace(momentMatch[0], ''); // 从聊天回复中抹去
+                momentsData.unshift({ id: Date.now(), isNpc: true, authorName: currentNpc.name, authorAvatar: currentNpc.avatar, content: momentContent, image: "", time: "刚刚", likes: [], comments: [] });
+                updateSystemPrompt(); // 更新AI记忆
+                if(document.getElementById('page-moments').classList.contains('active')) renderMoments();
+            }
+
+            let messages = reply.split('|').map(m => m.trim()).filter(m => m);
+            chatHistory.push({ role: "assistant", content: reply });
+            document.getElementById(typingId).style.display = 'none';
+
+            for (let i = 0; i < messages.length; i++) {
+                const currentTypingId = appendMessage('bot', '...');
+                await new Promise(r => setTimeout(r, 1000));
+                document.getElementById(currentTypingId).querySelector('.msg-bubble').innerText = messages[i];
+            }
+
+            if(relatedActionId && pendingActions[relatedActionId]) {
+                const act = pendingActions[relatedActionId];
+                if(claimed) { act.status = 'claimed'; document.getElementById(relatedActionId).classList.add('claimed'); document.getElementById(relatedActionId).querySelector('.action-status').innerText = '已被领取'; appendSystemMessage(`${currentNpc.name}领取了你的${act.type}`); }
+                else if(returned) { act.status = 'returned'; userBalance += act.amount; updateBalanceDisplay(); document.getElementById(relatedActionId).classList.add('claimed'); document.getElementById(relatedActionId).querySelector('.action-status').innerText = '已退回'; appendSystemMessage(`${currentNpc.name}退回了你的${act.type}，已存入余额`); }
+            }
+
+            if(aiSendRedPacket) { const html = `<div class="action-bubble" onclick="claimAIAcion(this, ${aiSendRedPacket}, '红包')"><div class="action-icon"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg></div><div class="action-info"><div class="action-title">大吉大利</div><div class="action-status">点击领取红包</div></div></div>`; appendMessage('bot', html, true); }
+            if(aiSendTransfer) { const html = `<div class="action-bubble" onclick="claimAIAcion(this, ${aiSendTransfer}, '转账')"><div class="action-icon"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg></div><div class="action-info"><div class="action-title">¥ ${aiSendTransfer.toFixed(2)}</div><div class="action-status">点击收款</div></div></div>`; appendMessage('bot', html, true); }
+
+        } catch (error) { document.getElementById(typingId).querySelector('.msg-bubble').innerText = "[网络请求失败]"; }
+    }
+
+    function appendMessage(sender, textOrHtml, isHtml = false) {
+        const list = document.getElementById('message-list'); const row = document.createElement('div'); row.className = `msg-row ${sender}`;
+        const avatarSrc = sender === 'me' ? userProfile.avatar : currentNpc.avatar;
+        row.innerHTML = `<div class="msg-avatar"><img src="${avatarSrc}" style="width:100%; height:100%; object-fit:cover;"></div><div class="msg-bubble" style="${isHtml ? 'background:transparent; box-shadow:none; padding:0;' : ''}">${isHtml ? textOrHtml : ''}</div>`;
+        if (!isHtml) row.querySelector('.msg-bubble').innerText = textOrHtml;
+        const id = 'msg-' + Date.now(); row.id = id; list.appendChild(row); list.scrollTop = list.scrollHeight; return id;
+    }
+
+    // ===== Starwhisper =====
+    let swProfile = JSON.parse(localStorage.getItem('swProfile') || 'null');
+
+    function previewSwAvatar(input) {
+        const file = input.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => { document.getElementById('sw-avatar-preview').src = e.target.result; };
+        reader.readAsDataURL(file);
+    }
+
+    function editSwAvatar() {
+        document.getElementById('sw-edit-avatar-input').click();
+    }
+
+    function applySwAvatarEdit(input) {
+        const file = input.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+            swProfile.avatar = e.target.result;
+            document.getElementById('sw-main-avatar').src = e.target.result;
+            localStorage.setItem('swProfile', JSON.stringify(swProfile));
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function editSwProfile() {
+        document.getElementById("sw-main").style.display = "none";
+        document.getElementById("sw-setup").style.display = "block";
+        const isEdit = !!swProfile;
+        document.getElementById("sw-name-group").style.display = isEdit ? "none" : "block";
+        document.getElementById("sw-attrs-section").style.display = isEdit ? "none" : "block";
+        if (swProfile) {
+            document.getElementById("sw-nickname").value = swProfile.nickname || "";
+            document.getElementById("sw-group").value = swProfile.group || "";
+            document.getElementById("sw-fanname").value = swProfile.fanname || "";
+            document.getElementById("sw-fancolor").value = swProfile.fancolor || "#ff69b4";
+            document.getElementById("sw-orientation").value = swProfile.orientation || "直";
+            document.getElementById("sw-bio").value = swProfile.bio || "";
+            document.getElementById("sw-avatar-preview").src = swProfile.avatar || "";
+        }
+    }
+
+    function saveSwProfile() {
+        const isEdit = !!swProfile;
+        const nameVal = isEdit ? swProfile.name : (document.getElementById("sw-name").value.trim());
+        if (!nameVal) return alert("请输入艺名");
+        const prevAttrs = swProfile ? swProfile.attrs : null;
+        swProfile = {
+            name: nameVal,
+            nickname: document.getElementById("sw-nickname").value.trim() || nameVal,
+            group: document.getElementById("sw-group").value.trim(),
+            fanname: document.getElementById("sw-fanname").value.trim(),
+            fancolor: document.getElementById("sw-fancolor").value,
+            orientation: document.getElementById("sw-orientation").value,
+            bio: document.getElementById("sw-bio").value.trim(),
+            avatar: document.getElementById("sw-avatar-preview").src,
+            attrs: prevAttrs || {
+                vocal: parseInt(document.getElementById("sw-attr-vocal").value) || 50,
+                dance: parseInt(document.getElementById("sw-attr-dance").value) || 50,
+                rap: parseInt(document.getElementById("sw-attr-rap").value) || 50,
+                variety: parseInt(document.getElementById("sw-attr-variety").value) || 50,
+                visual: parseInt(document.getElementById("sw-attr-visual").value) || 50,
+            },
+            practiceCount: swProfile ? (swProfile.practiceCount || 0) : 0
+        };
+        localStorage.setItem("swProfile", JSON.stringify(swProfile));
+        document.getElementById("sw-name-group").style.display = "block";
+        document.getElementById("sw-attrs-section").style.display = "block";
+        renderSwMain();
+    }
+
+    function renderSwMain() {
+        if (!swProfile) return;
+        document.getElementById("sw-setup").style.display = "none";
+        document.getElementById("sw-main").style.display = "block";
+        document.getElementById("sw-main-avatar").src = swProfile.avatar;
+        document.getElementById("sw-main-name").innerText = swProfile.name;
+        document.getElementById("sw-main-nickname").innerText = swProfile.nickname || swProfile.name;
+        document.getElementById("sw-main-group").innerText = swProfile.group || "SOLO";
+        document.getElementById("sw-main-orientation").innerText = swProfile.orientation || "";
+        document.getElementById("sw-main-bio").innerText = swProfile.bio || "";
+        document.getElementById("sw-main-fanname").innerText = swProfile.fanname ? ("粉丝名：" + swProfile.fanname) : "";
+        document.getElementById("sw-main-fancolor-dot").style.background = swProfile.fancolor || "#ff69b4";
+        const attrNames = { vocal:"声乐", dance:"舞蹈", rap:"说唱", variety:"综艺感", visual:"颜值" };
+        document.getElementById("sw-attr-display").innerHTML = Object.entries(swProfile.attrs).map(([k,v]) =>
+            `<div style="margin-bottom:10px;"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span>${attrNames[k]}</span><span style="font-weight:bold;">${v} <span style="font-size:10px;color:#ccc;">∞</span></span></div><div style="height:3px;background:#f0f0f0;border-radius:2px;"><div style="height:100%;width:${Math.min(v,100)}%;background:#000;border-radius:2px;transition:width 0.5s;"></div></div></div>`
+        ).join("");
+        renderPracticeList();
+        renderSlRouteOptions();
+    }
+
+    function renderPracticeList() {
+        if (!swProfile) return;
+        const attrNames = { vocal:'声乐', dance:'舞蹈', rap:'说唱', variety:'综艺感', visual:'颜值' };
+        document.getElementById('practice-list').innerHTML = Object.entries(swProfile.attrs).map(([k,v]) =>
+            `<div style="display:flex;justify-content:space-between;align-items:center;padding:15px 0;border-bottom:1px solid #f5f5f5;">
+                <div>
+                    <div style="font-size:14px;font-weight:500;">${attrNames[k]}</div>
+                    <div style="font-size:12px;color:#999;margin-top:2px;">${v} <span style="font-size:10px;">∞</span></div>
+                </div>
+                <button onclick="practice('${k}')" style="padding:8px 20px;background:#000;color:#fff;border:none;border-radius:20px;font-size:13px;cursor:pointer;">练习</button>
+            </div>`
+        ).join('');
+    }
+
+    function practice(attr) {
+        const gain = Math.floor(Math.random() * 5) + 1;
+        swProfile.attrs[attr] += gain;
+        swProfile.practiceCount = (swProfile.practiceCount || 0) + 1;
+        localStorage.setItem('swProfile', JSON.stringify(swProfile));
+        const attrNames = { vocal:'声乐', dance:'舞蹈', rap:'说唱', variety:'综艺感', visual:'颜值' };
+        const total = Object.values(swProfile.attrs).reduce((a,b)=>a+b,0);
+
+        // 意外剧情触发
+        const triggers = [
+            { min:300, msgs:['练习被经纪公司的星探看到了，对方递来了名片', '你的练习视频被粉丝偷拍，意外在超话引发热议'] },
+            { min:500, msgs:['综艺节目组找上门，想邀请你参加特别企划', '你的一段练习室vlog被转发超过十万次'] },
+            { min:800, msgs:['有品牌主动联系你谈代言合作', '音乐制作人发来私信，说想和你共同创作'] },
+        ];
+        let extraMsg = '';
+        for (const t of triggers) {
+            if (total >= t.min && Math.random() < 0.25) {
+                extraMsg = '\n\n[ 意外剧情 ] ' + t.msgs[Math.floor(Math.random()*t.msgs.length)];
+                break;
+            }
+        }
+        document.getElementById('practice-msg').innerText = `${attrNames[attr]} +${gain}${extraMsg}`;
+        setTimeout(() => document.getElementById('practice-msg').innerText = '', extraMsg ? 5000 : 2000);
+        renderSwMain();
+    }
+
+// ===== 星途 多存档文字冒险 =====
+const SW_ROUTES = [
+    { id:'smooth', label:'一路平坦', desc:'稳扎稳打，粉丝基础好，出道顺利' },
+    { id:'twist', label:'命运曲折', desc:'经历挫折与争议，最终逆风翻盘' },
+    { id:'center', label:'直接C位', desc:'天才型选手，一出道就是中心' },
+    { id:'veteran', label:'资深前辈', desc:'出道多年，经历过太多风风雨雨' },
+];
+
+let slSaves = JSON.parse(localStorage.getItem('slSaves') || '[]');
+let slCurrentSaveId = null;
+let slCurrentRoute = null;
+let slStoryHistory = [];
+let slWaitingForChoice = false;
+
+function renderSlRouteOptions() {
+    // 存档列表
+    const savesList = document.getElementById('sl-saves-list');
+    if (savesList) {
+        if (slSaves.length === 0) {
+            savesList.innerHTML = '<div style="color:#ccc;font-size:13px;text-align:center;padding:10px 0;">暂无存档</div>';
+        } else {
+            savesList.innerHTML = slSaves.map(s =>
+                `<div style="border:1px solid #eee;border-radius:12px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;">
+                    <div onclick="loadSlSaveById('${s.id}')" style="flex:1;cursor:pointer;">
+                        <div style="font-size:14px;font-weight:500;">${s.saveName || s.routeLabel}</div>
+                        <div style="font-size:12px;color:#999;margin-top:3px;">${s.routeLabel} · ${s.history.length}步</div>
+                    </div>
+                    <div onclick="deleteSlSave('${s.id}');event.stopPropagation();" style="color:#ccc;font-size:12px;cursor:pointer;padding:4px 8px;">删除</div>
+                </div>`
+            ).join('');
+        }
+    }
+    // 路线选项
+    const routeEl = document.getElementById('sl-route-options');
+    if (routeEl) {
+        routeEl.innerHTML = SW_ROUTES.map(r =>
+            `<div onclick="startStoryline('${r.id}')" style="border:1px solid #eee;border-radius:12px;padding:18px 20px;cursor:pointer;" onmouseover="this.style.borderColor='#000'" onmouseout="this.style.borderColor='#eee'">
+                <div style="font-size:14px;font-weight:500;margin-bottom:4px;">${r.label}</div>
+                <div style="font-size:12px;color:#999;">${r.desc}</div>
+            </div>`
+        ).join('');
+    }
+}
+
+async function startStoryline(routeId) {
+    slCurrentRoute = SW_ROUTES.find(r => r.id === routeId);
+    slStoryHistory = [];
+    slWaitingForChoice = false;
+    const newSave = {
+        id: Date.now().toString(),
+        routeId,
+        routeLabel: slCurrentRoute.label,
+        saveName: '',
+        history: []
+    };
+    slSaves.push(newSave);
+    slCurrentSaveId = newSave.id;
+    localStorage.setItem('slSaves', JSON.stringify(slSaves));
+    document.getElementById('sl-select').style.display = 'none';
+    document.getElementById('sl-play').style.display = 'block';
+    document.getElementById('sl-save-exit-btn').style.display = 'block';
+    document.getElementById('sl-route-label').innerText = slCurrentRoute.label.toUpperCase();
+    document.getElementById('sl-save-name-tag').innerText = '新存档';
+    document.getElementById('sl-story-log').innerHTML = '';
+    await advanceStoryline(null);
+}
+
+function loadSlSaveById(saveId) {
+    const save = slSaves.find(s => s.id === saveId);
+    if (!save) return;
+    slCurrentSaveId = saveId;
+    slCurrentRoute = SW_ROUTES.find(r => r.id === save.routeId) || SW_ROUTES[0];
+    slStoryHistory = save.history || [];
+    slWaitingForChoice = false;
+    document.getElementById('sl-select').style.display = 'none';
+    document.getElementById('sl-play').style.display = 'block';
+    document.getElementById('sl-save-exit-btn').style.display = 'block';
+    document.getElementById('sl-route-label').innerText = slCurrentRoute.label.toUpperCase();
+    document.getElementById('sl-save-name-tag').innerText = save.saveName || '未命名';
+    const log = document.getElementById('sl-story-log');
+    log.innerHTML = slStoryHistory.map(h =>
+        `<div style="margin-bottom:16px;line-height:2;">${h.segment}</div>${h.choice ? `<div style="color:#999;font-size:12px;border-left:2px solid #eee;padding-left:10px;margin-bottom:16px;">你选择了：${h.choice}</div>` : ''}`
+    ).join('');
+    advanceStoryline('（继续上次的剧情）');
+}
+
+function deleteSlSave(saveId) {
+    slSaves = slSaves.filter(s => s.id !== saveId);
+    if (slCurrentSaveId === saveId) {
+        slCurrentSaveId = null;
+        document.getElementById('sl-play').style.display = 'none';
+        document.getElementById('sl-select').style.display = 'block';
+        document.getElementById('sl-save-exit-btn').style.display = 'none';
+    }
+    localStorage.setItem('slSaves', JSON.stringify(slSaves));
+    renderSlRouteOptions();
+}
+
+async function advanceStoryline(lastChoice) {
+    const p = swProfile;
+    const attrStr = p ? `声乐${p.attrs.vocal} 舞蹈${p.attrs.dance} 说唱${p.attrs.rap} 综艺感${p.attrs.variety} 颜值${p.attrs.visual}` : '';
+    const historyStr = slStoryHistory.map(h => `【剧情】${h.segment}\n【选择】${h.choice||''}`).join('\n');
+    document.getElementById('sl-loading').style.display = 'block';
+    document.getElementById('sl-choices').innerHTML = '';
+    document.getElementById('sl-custom-area').style.display = 'none';
+    slWaitingForChoice = false;
+    const prompt = `你是一个娱乐圈文字冒险游戏GM。艺人：${p?.name||'未知'}，路线：${slCurrentRoute?.label}（${slCurrentRoute?.desc}），属性：${attrStr}。已有历史：${historyStr||'（游戏刚开始）'}。玩家上一步：${lastChoice||'（开始）'}。请生成一段新剧情（100字，中文，不要emoji）和三个选项（各15字以内）。严格JSON格式：{"segment":"剧情","choices":["A","B","C"]}`;
+    try {
+        const res = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${API_KEY}`},
+            body: JSON.stringify({ model:MODEL, messages:[{role:'user',content:prompt}] }) });
+        const data = await res.json();
+        let raw = data.choices[0].message.content.trim().replace(/```json|```/g,'').trim();
+        const parsed = JSON.parse(raw);
+        const log = document.getElementById('sl-story-log');
+        const segDiv = document.createElement('div');
+        segDiv.style.cssText = 'margin-bottom:16px;line-height:2;';
+        segDiv.innerText = parsed.segment;
+        log.appendChild(segDiv);
+        log.scrollTop = log.scrollHeight;
+        slStoryHistory.push({ segment: parsed.segment, choice: lastChoice });
+        document.getElementById('sl-loading').style.display = 'none';
+        document.getElementById('sl-choices').innerHTML = parsed.choices.map(c =>
+            `<div onclick="makeSlChoice('${c.replace(/'/g,"\\'")}',this)" style="border:1px solid #eee;border-radius:10px;padding:14px 16px;cursor:pointer;font-size:13px;" onmouseover="this.style.borderColor='#000'" onmouseout="this.style.borderColor='#eee'">${c}</div>`
+        ).join('') + `<div onclick="toggleCustomInput()" style="border:1px dashed #ddd;border-radius:10px;padding:14px 16px;cursor:pointer;font-size:13px;color:#999;text-align:center;">自己写走向...</div>`;
+        slWaitingForChoice = true;
+    } catch(e) {
+        document.getElementById('sl-loading').style.display = 'none';
+        document.getElementById('sl-choices').innerHTML = '<div style="color:#ccc;text-align:center;padding:15px;font-size:13px;">生成失败，请检查API</div>';
+    }
+}
+
+function makeSlChoice(choice) {
+    if (!slWaitingForChoice) return;
+    slWaitingForChoice = false;
+    const log = document.getElementById('sl-story-log');
+    const d = document.createElement('div');
+    d.style.cssText = 'color:#999;font-size:12px;border-left:2px solid #eee;padding-left:10px;margin-bottom:16px;';
+    d.innerText = '你选择了：' + choice;
+    log.appendChild(d);
+    if (slStoryHistory.length > 0) slStoryHistory[slStoryHistory.length-1].choice = choice;
+    autoSaveStoryline();
+    advanceStoryline(choice);
+}
+
+function toggleCustomInput() {
+    const a = document.getElementById('sl-custom-area');
+    a.style.display = a.style.display === 'none' ? 'block' : 'none';
+}
+
+function submitCustomChoice() {
+    const v = document.getElementById('sl-custom-input').value.trim();
+    if (!v) return;
+    document.getElementById('sl-custom-input').value = '';
+    document.getElementById('sl-custom-area').style.display = 'none';
+    makeSlChoice(v);
+}
+
+function autoSaveStoryline() {
+    const idx = slSaves.findIndex(s => s.id === slCurrentSaveId);
+    if (idx > -1) {
+        slSaves[idx].history = slStoryHistory;
+        localStorage.setItem('slSaves', JSON.stringify(slSaves));
+    }
+}
+
+function saveAndExitStoryline() {
+    autoSaveStoryline();
+    const idx = slSaves.findIndex(s => s.id === slCurrentSaveId);
+    if (idx > -1 && !slSaves[idx].saveName) {
+        const name = prompt('给这条存档起个名字：', slCurrentRoute?.label || '我的存档');
+        if (name) {
+            slSaves[idx].saveName = name;
+            localStorage.setItem('slSaves', JSON.stringify(slSaves));
+        }
+    }
+    document.getElementById('sl-play').style.display = 'none';
+    document.getElementById('sl-select').style.display = 'block';
+    document.getElementById('sl-save-exit-btn').style.display = 'none';
+    renderSlRouteOptions();
+}
+
+function getActiveStoryContext() {
+    if (!slSaves.length) return '';
+    const latest = slSaves[slSaves.length - 1];
+    const lastSegment = latest.history.length > 0 ? latest.history[latest.history.length-1].segment : '';
+    return lastSegment ? `当前剧情进展：${lastSegment.slice(0,60)}` : '';
+}
+
+renderSlRouteOptions();
+
+// ===== 今日行程 =====
+    async function generateSchedule() {
+        const el = document.getElementById('sw-schedule-list');
+        el.innerHTML = '<div style="text-align:center;color:#ccc;font-size:13px;padding:40px;">生成中...</div>';
+        const p = swProfile;
+        const total = p ? Object.values(p.attrs).reduce((a,b)=>a+b,0) : 0;
+        const slInfo = slSave ? `剧情路线：${SW_ROUTES.find(r=>r.id===slSave.routeId)?.label||''}` : '';
+        const prompt = `爱豆"${p?.name||'我'}"今日行程。属性总分：${total}，${slInfo}。生成5~6条今日行程，每条含时间和事项，真实有趣，有娱乐圈细节感，不要emoji。格式：时间||事项，每行一条。`;
+        try {
+            const res = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${API_KEY}`},
+                body: JSON.stringify({ model:MODEL, messages:[{role:'user',content:prompt}] }) });
+            const data = await res.json();
+            const lines = data.choices[0].message.content.trim().split('\n').filter(l=>l.includes('||'));
+            el.innerHTML = lines.map(l => {
+                const parts = l.split('||');
+                return `<div style="display:flex;gap:15px;padding:14px 0;border-bottom:1px solid #f5f5f5;align-items:flex-start;">
+                    <div style="font-size:12px;color:#999;white-space:nowrap;padding-top:2px;">${parts[0]?.trim()}</div>
+                    <div style="font-size:14px;line-height:1.6;color:#333;">${parts[1]?.trim()}</div>
+                </div>`;
+            }).join('');
+        } catch(e) {
+            el.innerHTML = '<div style="text-align:center;color:#ccc;font-size:13px;padding:40px;">生成失败</div>';
+        }
+    }
+
+    function openSwPage(id) { document.getElementById(id).classList.add('active'); }
+    function closeSwPage(id) { document.getElementById(id).classList.remove('active'); }
+
+    if (swProfile) renderSwMain();
+
+    // ===== 超话 =====
+    let swPosts = JSON.parse(localStorage.getItem('swPosts') || '[]');
+
+    function previewPostImg(input) {
+        const file = input.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+            document.getElementById('sw-post-img-preview').innerHTML =
+                `<img src="${e.target.result}" style="max-width:100%;border-radius:8px;border:1px solid #eee;">`;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    async function submitSwPost() {
+        const text = document.getElementById('sw-post-text').value.trim();
+        if (!text) return alert('请输入内容');
+        const imgEl = document.getElementById('sw-post-img-preview').querySelector('img');
+        const imgSrc = imgEl ? imgEl.src : '';
+        const btn = document.getElementById('sw-post-send-btn');
+        btn.innerText = '发布中...'; btn.disabled = true;
+
+        const post = { id: Date.now(), text, img: imgSrc, time: new Date().toLocaleTimeString('zh',{hour:'2-digit',minute:'2-digit'}), comments: [], loading: true };
+        swPosts.unshift(post);
+        renderSwPosts();
+        closeSwPage('sw-post-compose');
+        document.getElementById('sw-post-text').value = '';
+        document.getElementById('sw-post-img-preview').innerHTML = '';
+        btn.innerText = '发送'; btn.disabled = false;
+
+        // 一次API生成25条评论
+        try {
+            const prompt = `你是一个粉丝评论生成器。爱豆"${swProfile.name}"（${swProfile.group||'solo'}）发了一条帖子："${text}"。请生成25条粉丝评论，评论风格多样，以好评为主（20条），也有少量中性或小恶评（5条）。每条评论格式：昵称||评论内容，用换行分隔，不要编号，不要emoji以外的装饰。`;
+            const res = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${API_KEY}`}, body: JSON.stringify({ model:MODEL, messages:[{role:'user',content:prompt}] }) });
+            const data = await res.json();
+            const lines = data.choices[0].message.content.trim().split('\n').filter(l=>l.includes('||'));
+            post.comments = lines.map(l => { const parts = l.split('||'); return { name: parts[0].trim(), text: parts[1]?.trim()||'' }; });
+            post.loading = false;
+        } catch(e) {
+            post.loading = false;
+            post.comments = [{name:'系统', text:'评论加载失败，请检查API'}];
+        }
+        const idx = swPosts.findIndex(p=>p.id===post.id);
+        if(idx>-1) swPosts[idx] = post;
+        localStorage.setItem('swPosts', JSON.stringify(swPosts));
+        renderSwPosts();
+    }
+
+    function renderSwPosts() {
+        const el = document.getElementById('sw-post-list');
+        if (!swPosts.length) { el.innerHTML = '<div style="text-align:center;color:#ccc;font-size:13px;padding:40px 0;">还没有帖子，点右上角发一条吧</div>'; return; }
+        el.innerHTML = swPosts.map(p => `
+            <div style="border:1px solid #f0f0f0;border-radius:12px;padding:15px;margin-bottom:12px;cursor:pointer;" onclick="openPostDetail(${p.id})">
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+                    <img src="${swProfile.avatar}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;">
+                    <div><div style="font-size:13px;font-weight:600;">${swProfile.name}</div><div style="font-size:11px;color:#999;">${p.time}</div></div>
+                </div>
+                <div style="font-size:14px;line-height:1.7;color:#333;margin-bottom:${p.img?'10px':'0'}">${p.text}</div>
+                ${p.img ? `<img src="${p.img}" style="max-width:100%;border-radius:8px;">` : ''}
+                <div style="margin-top:10px;font-size:12px;color:#999;">${p.loading ? '评论生成中...' : `${p.comments.length} 条评论`}</div>
+            </div>`).join('');
+    }
+
+    function openPostDetail(postId) {
+        const post = swPosts.find(p=>p.id===postId);
+        if (!post) return;
+        const el = document.getElementById('sw-post-detail-content');
+        el.innerHTML = `
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+                <img src="${swProfile.avatar}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;">
+                <div><div style="font-size:14px;font-weight:600;">${swProfile.name}</div><div style="font-size:11px;color:#999;">${post.time}</div></div>
+            </div>
+            <div style="font-size:15px;line-height:1.8;color:#333;margin-bottom:12px;">${post.text}</div>
+            ${post.img ? `<img src="${post.img}" style="max-width:100%;border-radius:8px;margin-bottom:15px;">` : ''}
+            <div style="height:1px;background:#f0f0f0;margin-bottom:15px;"></div>
+            <div style="font-size:12px;color:#999;letter-spacing:1px;margin-bottom:12px;">评论 ${post.comments.length}</div>
+            ${post.loading ? '<div style="text-align:center;color:#ccc;padding:20px;">评论生成中...</div>' :
+                post.comments.map(c => `
+                <div style="padding:10px 0;border-bottom:1px solid #f9f9f9;">
+                    <div style="font-size:13px;font-weight:600;color:#333;margin-bottom:3px;">${c.name}</div>
+                    <div style="font-size:13px;color:#555;line-height:1.6;">${c.text}</div>
+                </div>`).join('')}`;
+        openSwPage('sw-post-detail');
+    }
+
+    renderSwPosts();
+
+    // ===== 泡泡 =====
+    let bubbleFans = [];
+    let currentBubbleFan = null;
+    let bubbleChatHistory = [];
+
+    function initBubble() {
+        if (!swProfile) return;
+        document.getElementById('bubble-avatar-img').src = swProfile.avatar;
+        document.getElementById('bubble-idol-name').innerText = swProfile.name;
+    }
+
+    async function sendBubbleMsg() {
+        const text = document.getElementById('bubble-msg-input').value.trim();
+        if (!text) return;
+        const btn = document.querySelector('#sw-bubble button');
+        document.getElementById('bubble-msg-input').disabled = true;
+
+        const loadingHtml = `<div style="text-align:center;padding:30px;color:#999;font-size:13px;">粉丝回复涌入中...</div>`;
+        document.getElementById('bubble-replies').innerHTML = loadingHtml;
+
+        try {
+            const prompt = `爱豆"${swProfile.name}"在泡泡app发了一条消息："${text}"。请生成10个粉丝的回复，每个粉丝有昵称、头像颜色（用十六进制色号）、回复内容。以好评为主（8条），恶评或阴阳怪气（2条）。格式：昵称||色号||回复内容，每行一条，不要编号。`;
+            const res = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${API_KEY}`}, body: JSON.stringify({ model:MODEL, messages:[{role:'user',content:prompt}] }) });
+            const data = await res.json();
+            const lines = data.choices[0].message.content.trim().split('\n').filter(l=>l.includes('||'));
+            bubbleFans = lines.map((l,i) => {
+                const parts = l.split('||');
+                return { id:i, name:parts[0]?.trim()||`粉丝${i+1}`, color:parts[1]?.trim()||'#888', reply:parts[2]?.trim()||'', history:[] };
+            });
+            renderBubbleReplies();
+        } catch(e) {
+            document.getElementById('bubble-replies').innerHTML = '<div style="text-align:center;color:#ccc;padding:20px;">加载失败</div>';
+        }
+        document.getElementById('bubble-msg-input').disabled = false;
+    }
+
+    function renderBubbleReplies() {
+        const el = document.getElementById('bubble-replies');
+        el.innerHTML = bubbleFans.map(f => `
+            <div onclick="openBubbleChat(${f.id})" style="display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid #f0f0f0;cursor:pointer;background:#fff;">
+                <div style="width:44px;height:44px;border-radius:50%;background:${f.color};flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;font-weight:bold;">${f.name.charAt(0)}</div>
+                <div style="flex:1;overflow:hidden;">
+                    <div style="font-size:14px;font-weight:500;margin-bottom:3px;">${f.name}</div>
+                    <div style="font-size:13px;color:#999;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${f.reply}</div>
+                </div>
+            </div>`).join('');
+    }
+
+    function openBubbleChat(fanId) {
+        currentBubbleFan = bubbleFans.find(f=>f.id===fanId);
+        if (!currentBubbleFan) return;
+        document.getElementById('bubble-chat-fan-name').innerText = currentBubbleFan.name;
+        bubbleChatHistory = [{ role:'user', content: currentBubbleFan.reply }];
+        const msgEl = document.getElementById('bubble-chat-messages');
+        msgEl.innerHTML = `
+            <div style="display:flex;gap:10px;align-items:flex-start;">
+                <div style="width:36px;height:36px;border-radius:50%;background:${currentBubbleFan.color};flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:bold;">${currentBubbleFan.name.charAt(0)}</div>
+                <div style="background:#fff;padding:10px 14px;border-radius:0 12px 12px 12px;font-size:14px;max-width:70%;line-height:1.6;">${currentBubbleFan.reply}</div>
+            </div>`;
+        openSwPage('sw-bubble-chat');
+    }
+
+    async function sendBubbleChatMsg() {
+        const input = document.getElementById('bubble-chat-input');
+        const text = input.value.trim();
+        if (!text || !currentBubbleFan) return;
+        input.value = '';
+        const msgEl = document.getElementById('bubble-chat-messages');
+        // 显示爱豆（我）的消息
+        msgEl.innerHTML += `<div style="display:flex;justify-content:flex-end;"><div style="background:#1a1a2e;color:#fff;padding:10px 14px;border-radius:12px 0 12px 12px;font-size:14px;max-width:70%;line-height:1.6;">${text}</div></div>`;
+        msgEl.scrollTop = msgEl.scrollHeight;
+        bubbleChatHistory.push({role:'assistant', content:text});
+
+        const loadDiv = document.createElement('div');
+        loadDiv.style.cssText = 'display:flex;gap:10px;align-items:flex-start;';
+        loadDiv.innerHTML = `<div style="width:36px;height:36px;border-radius:50%;background:${currentBubbleFan.color};flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:bold;">${currentBubbleFan.name.charAt(0)}</div><div style="background:#fff;padding:10px 14px;border-radius:0 12px 12px 12px;font-size:14px;color:#999;">...</div>`;
+        msgEl.appendChild(loadDiv);
+        msgEl.scrollTop = msgEl.scrollHeight;
+
+        try {
+            const sysPrompt = `你是一个叫"${currentBubbleFan.name}"的粉丝，正在和你的爱豆"${swProfile.name}"通过泡泡app聊天。你非常激动和开心，会用粉丝的口吻回复，简短自然，不超过3句话，不要使用emoji。`;
+            const res = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${API_KEY}`},
+                body: JSON.stringify({ model:MODEL, messages:[{role:'system',content:sysPrompt},...bubbleChatHistory,{role:'user',content:text}] }) });
+            const data = await res.json();
+            const reply = data.choices[0].message.content.trim();
+            bubbleChatHistory.push({role:'user', content:reply});
+            loadDiv.querySelector('div:last-child').innerText = reply;
+        } catch(e) {
+            loadDiv.querySelector('div:last-child').innerText = '（网络错误）';
+        }
+        msgEl.scrollTop = msgEl.scrollHeight;
+    }
+
+    // ===== 私信 =====
+    async function generateDMs() {
+        const el = document.getElementById('sw-dm-list');
+        el.innerHTML = '<div style="text-align:center;color:#ccc;padding:40px;font-size:13px;">生成中...</div>';
+
+        const recentPost = swPosts[0] ? `最近发帖："${swPosts[0].text}"` : '';
+        const practiceInfo = swProfile ? `练习总次数：${swProfile.practiceCount||0}次，属性总分：${Object.values(swProfile.attrs).reduce((a,b)=>a+b,0)}` : '';
+        const prompt = `爱豆"${swProfile?.name||'我'}"的近况：${recentPost}。${practiceInfo}。请生成8条粉丝私信，包含：真爱粉的鼓励（3条）、普通粉丝的留言（3条）、黑粉或阴阳怪气的恶评（2条）。格式：昵称||类型（真爱粉/普通粉/黑粉）||私信内容，每行一条，不要编号，不要emoji。`;
+
+        try {
+            const res = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${API_KEY}`}, body: JSON.stringify({ model:MODEL, messages:[{role:'user',content:prompt}] }) });
+            const data = await res.json();
+            const lines = data.choices[0].message.content.trim().split('\n').filter(l=>l.includes('||'));
+            const dms = lines.map(l => { const p = l.split('||'); return { name:p[0]?.trim(), type:p[1]?.trim(), text:p[2]?.trim() }; });
+            const typeColor = { '真爱粉':'#000', '普通粉':'#555', '黑粉':'#cc3333' };
+            el.innerHTML = dms.map(d => `
+                <div style="padding:15px 20px;border-bottom:1px solid #f5f5f5;">
+                    <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+                        <div style="font-size:13px;font-weight:600;">${d.name}</div>
+                        <div style="font-size:11px;color:${typeColor[d.type]||'#999'};border:1px solid ${typeColor[d.type]||'#eee'};padding:1px 7px;border-radius:10px;">${d.type}</div>
+                    </div>
+                    <div style="font-size:13px;color:#555;line-height:1.6;">${d.text}</div>
+                </div>`).join('');
+        } catch(e) {
+            el.innerHTML = '<div style="text-align:center;color:#ccc;padding:40px;">加载失败</div>';
+        }
+    }
+</script>
+</body>
+</html>
